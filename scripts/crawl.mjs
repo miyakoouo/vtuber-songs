@@ -140,7 +140,8 @@ function collect(items, chId, candidates) {
 }
 
 async function scanNew(candidates) {
-  const ids = Object.keys(channels);
+  // 從沒掃描過的頻道排最前面（例如新加入的事務所），其他照原本順序
+  const ids = Object.keys(channels).sort((a, b) => !!state.channels[a] - !!state.channels[b]);
   let n = 0;
   for (const chId of ids) {
     if (left() < 60) break;
@@ -161,7 +162,9 @@ async function scanNew(candidates) {
 
 // 往回補舊影片（每次用剩下的配額慢慢補，幾天後就會收齊）
 async function backfill(candidates, reserve) {
-  const todo = Object.keys(channels).filter((id) => state.channels[id]?.backfillToken);
+  // 補抓舊影片：已補頁數少的頻道優先，讓每個頻道（包含新事務所）都能輪到
+  const todo = Object.keys(channels).filter((id) => state.channels[id]?.backfillToken)
+    .sort((a, b) => (state.channels[a].pages || 0) - (state.channels[b].pages || 0));
   let pages = 0;
   while (todo.length && left() > reserve) {
     const chId = todo.shift();
@@ -171,6 +174,7 @@ async function backfill(candidates, reserve) {
     });
     collect(r.items || [], chId, candidates);
     st.backfillToken = r.nextPageToken || null;
+    st.pages = (st.pages || 0) + 1;
     if (!r.nextPageToken) st.backfillDone = true;
     else todo.push(chId);
     pages++;
