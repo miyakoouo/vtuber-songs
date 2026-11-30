@@ -498,12 +498,28 @@
     vol: Number.isFinite(+store.get("vol")) && store.get("vol") !== null ? +store.get("vol") : 70,
     muted: store.get("muted") === "1",
   };
+  const svg = (d, extra = "") => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}${extra}</svg>`;
+  const ICON = {
+    repeat: (one) => svg(`<path d="M4 12v-3a3 3 0 0 1 3-3h13m-3-3 3 3-3 3"/><path d="M20 12v3a3 3 0 0 1-3 3H4m3 3-3-3 3-3"/>`,
+      one ? `<path d="M11 11l1-1v4" stroke-width="2.2"/>` : ""),
+    shuffle: svg(`<path d="M18 4l3 3-3 3"/><path d="M18 20l3-3-3-3"/><path d="M3 7h3a5 5 0 0 1 5 5 5 5 0 0 0 5 5h5"/><path d="M21 7h-5a4.98 4.98 0 0 0-3 1m-4 8a4.98 4.98 0 0 1-3 1H3"/>`),
+  };
+  let toastTimer;
+  function playerToast(text) {
+    const el = $("#pMode");
+    el.textContent = text; el.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 1600);
+  }
   let history_ = [];   // 隨機播放時記錄播過的順序，讓「上一首」能回去
   function renderPlayerCtrl() {
-    const L = { off: ["🔁", "loopOff"], all: ["🔁", "loopAll"], one: ["🔂", "loopOne"] }[P.loop];
+    const label = { off: "loopOff", all: "loopAll", one: "loopOne" }[P.loop];
     const lb = $("#pLoop");
-    lb.textContent = L[0]; lb.title = T(L[1]); lb.setAttribute("aria-label", T(L[1]));
+    lb.innerHTML = ICON.repeat(P.loop === "one") + (P.loop === "one" ? `<span class="pbadge">1</span>` : "");
+    lb.title = T(label); lb.setAttribute("aria-label", T(label));
     lb.classList.toggle("on", P.loop !== "off");
+    lb.classList.toggle("dim", P.loop === "off");
+    $("#pShuf").innerHTML = ICON.shuffle;
+    $("#pShuf").classList.toggle("dim", !P.shuffle);
     const sb = $("#pShuf");
     sb.title = T(P.shuffle ? "shuffleOn" : "shuffleOff"); sb.classList.toggle("on", P.shuffle);
     const mb = $("#pMute");
@@ -633,8 +649,9 @@
   };
   $("#pLoop").onclick = () => {
     P.loop = { off: "all", all: "one", one: "off" }[P.loop]; store.set("loop", P.loop); renderPlayerCtrl();
+    playerToast(T({ off: "loopOff", all: "loopAll", one: "loopOne" }[P.loop]));
   };
-  $("#pShuf").onclick = () => { P.shuffle = !P.shuffle; store.set("shuffle", P.shuffle ? "1" : "0"); renderPlayerCtrl(); };
+  $("#pShuf").onclick = () => { P.shuffle = !P.shuffle; store.set("shuffle", P.shuffle ? "1" : "0"); renderPlayerCtrl(); playerToast(T(P.shuffle ? "shuffleOn" : "shuffleOff")); };
   $("#pMute").onclick = () => {
     if (P.vol === 0) P.vol = 50;
     P.muted = !P.muted; store.set("muted", P.muted ? "1" : "0"); applyVolume(); renderPlayerCtrl();

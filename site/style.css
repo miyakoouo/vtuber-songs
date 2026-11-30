@@ -83,7 +83,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px
 .pbtns { display: flex; gap: 4px; }
 .icon.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 30%, var(--panel2)); }
 .icon.sm { width: 32px; height: 32px; font-size: 14px; }
-.pvol { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 220px; }
+.pvol { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 236px; min-width: 0; }
 #pVol { -webkit-appearance: none; appearance: none; flex: 1; height: 6px; border-radius: 3px; cursor: pointer;
   background: linear-gradient(90deg, var(--accent) var(--p, 70%), var(--panel2) var(--p, 70%)); }
 #pVol::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: none; }
@@ -200,3 +200,17 @@ footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px
 
 .orig { color: var(--muted); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%; }
 .orig:hover { color: var(--text); text-decoration: underline; }
+
+/* 播放模式按鈕 */
+.icon { position: relative; display: inline-grid; place-items: center; color: var(--text); }
+.icon.dim svg { opacity: .4; }
+.icon.on { color: #fff; }
+.pbadge { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  background: var(--original); color: #10111f; font-size: 10.5px; font-weight: 800; line-height: 16px; text-align: center; }
+.pmode { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--text); font-weight: 600; opacity: 0; transform: translateY(3px); transition: opacity .2s, transform .2s; }
+.pmode.show { opacity: 1; transform: none; }
+
+.pvol .icon.sm { flex: 0 0 32px; width: 32px; height: 32px; padding: 0; }
+#pVol { min-width: 0; width: 100%; }
+.pctrl { min-width: 0; }
