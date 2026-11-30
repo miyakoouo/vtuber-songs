@@ -853,6 +853,25 @@
   };
   window.addEventListener("hashchange", route);
 
+  // ---------- 從其他事務所分出來的分類（例如 HOLOSTARS）----------
+  // 抓歌程式也會做同樣的事；這裡讓網站在資料還沒更新前就能立刻正確顯示
+  const SPLITS = [{
+    key: "holostars", from: "hololive", match: /HOLOSTARS|ホロスターズ/i, color: "#f0a83c",
+    name: { "zh-TW": "HOLOSTARS", ja: "ホロスターズ", en: "HOLOSTARS", ko: "홀로스타즈" },
+  }];
+  function applySplits() {
+    for (const sp of SPLITS) {
+      if (!meta.orgs.some((o) => o.key === sp.key)) {
+        const i = meta.orgs.findIndex((o) => o.key === sp.from);
+        if (i < 0) continue;
+        meta.orgs.splice(i + 1, 0, { key: sp.key, color: sp.color, name: sp.name });
+      }
+      for (const c of Object.values(channels))
+        if (c.org === sp.from && (sp.match.test(c.group || "") || sp.match.test(c.name))) c.org = sp.key;
+    }
+    for (const s of songs) if (channels[s.ch]?.org) s.org = channels[s.ch].org;
+  }
+
   // ---------- 載入資料 ----------
   const getJSON = (u, fb) => fetch(u).then((r) => (r.ok ? r.json() : fb)).catch(() => fb);
   Promise.all([
@@ -862,6 +881,7 @@
     getJSON("data/members.json", {}),
   ]).then(([s, c, m, x]) => {
     songs = s; channels = c; meta = m; extra = x || {};
+    applySplits();
     buildIndex();
     $("#demoBanner").hidden = !songs.some((v) => v.demo);
     $("#q").value = S.q; $("#q2").value = S.q;
