@@ -1,0 +1,6 @@
+{
+  "_說明": "手動修正 AI/關鍵字判斷錯誤的地方。填影片 ID（YouTube 網址 watch?v= 後面那 11 個字元）。",
+  "include": [],
+  "exclude": [],
+  "setType": {}
+}

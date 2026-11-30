@@ -1,0 +1,36 @@
+{
+  "updatedAt": "2026-11-30T11:06:17.808Z",
+  "total": 36,
+  "orgs": [
+    {
+      "key": "vspo",
+      "color": "#ff6fae",
+      "name": {
+        "zh-TW": "VSPO!",
+        "ja": "ぶいすぽっ！",
+        "en": "VSPO!",
+        "ko": "VSPO!"
+      }
+    },
+    {
+      "key": "nijisanji",
+      "color": "#4aa8ff",
+      "name": {
+        "zh-TW": "彩虹社",
+        "ja": "にじさんじ",
+        "en": "NIJISANJI",
+        "ko": "니지산지"
+      }
+    },
+    {
+      "key": "stellive",
+      "color": "#a67cff",
+      "name": {
+        "zh-TW": "Stellive",
+        "ja": "ステライブ",
+        "en": "Stellive",
+        "ko": "스텔라이브"
+      }
+    }
+  ]
+}

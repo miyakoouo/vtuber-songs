@@ -1,0 +1,26 @@
+{
+  "_說明": "要收錄的事務所。holodexNames 是 Holodex 上的事務所名稱（會依序嘗試，抓得到成員的那個就用）。extraHandles 可以加官方頻道或漏掉的頻道（填 YouTube 的 @帳號）。",
+  "orgs": [
+    {
+      "key": "vspo",
+      "holodexNames": ["VSpo", "VSPO", "VSPO!"],
+      "color": "#ff6fae",
+      "name": { "zh-TW": "VSPO!", "ja": "ぶいすぽっ！", "en": "VSPO!", "ko": "VSPO!" },
+      "extraHandles": []
+    },
+    {
+      "key": "nijisanji",
+      "holodexNames": ["Nijisanji", "NIJISANJI"],
+      "color": "#4aa8ff",
+      "name": { "zh-TW": "彩虹社", "ja": "にじさんじ", "en": "NIJISANJI", "ko": "니지산지" },
+      "extraHandles": []
+    },
+    {
+      "key": "stellive",
+      "holodexNames": ["Stellive", "StelLive", "stellive"],
+      "color": "#a67cff",
+      "name": { "zh-TW": "Stellive", "ja": "ステライブ", "en": "Stellive", "ko": "스텔라이브" },
+      "extraHandles": []
+    }
+  ]
+}

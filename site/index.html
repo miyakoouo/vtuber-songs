@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VTuber 歌曲收集站</title>
+  <meta name="description" content="VSPO!・NIJISANJI・Stellive covers & original songs" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🎵%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">♪</div>
+      <div>
+        <h1 data-i18n="title"></h1>
+        <p class="sub" data-i18n="subtitle"></p>
+      </div>
+    </div>
+    <select id="lang" aria-label="Language">
+      <option value="zh-TW">繁體中文</option>
+      <option value="ja">日本語</option>
+      <option value="en">English</option>
+      <option value="ko">한국어</option>
+    </select>
+  </header>
+
+  <div id="demoBanner" class="banner" hidden data-i18n="demo"></div>
+
+  <section class="controls">
+    <input id="q" type="search" autocomplete="off" />
+    <div class="row">
+      <div class="chips" id="orgChips" role="group"></div>
+      <div class="chips" id="typeChips" role="group"></div>
+    </div>
+    <div class="row selects">
+      <label><span data-i18n="member"></span><select id="member"></select></label>
+      <label><span data-i18n="sort"></span><select id="sort"></select></label>
+      <label><span data-i18n="period"></span><select id="period"></select></label>
+    </div>
+    <div class="row" id="moodRow" hidden>
+      <span class="label" data-i18n="mood"></span>
+      <div class="chips" id="moodChips"></div>
+    </div>
+  </section>
+
+  <section class="actions">
+    <span id="count"></span>
+    <div class="btns">
+      <button id="playAll" class="btn primary" data-i18n="playAll"></button>
+      <a id="openYT" class="btn" target="_blank" rel="noopener">
+        <span data-i18n="openYT"></span> <small data-i18n="openYTHint"></small>
+      </a>
+    </div>
+  </section>
+
+  <main id="grid" class="grid"></main>
+  <p id="empty" class="empty" hidden data-i18n="noResults"></p>
+  <div class="more"><button id="loadMore" class="btn" data-i18n="loadMore" hidden></button></div>
+
+  <footer>
+    <p id="updated"></p>
+    <p data-i18n="footer"></p>
+  </footer>
+
+  <aside id="player" class="player" hidden>
+    <div class="pframe"><div id="yt"></div></div>
+    <div class="pinfo">
+      <small data-i18n="nowPlaying"></small>
+      <strong id="pTitle"></strong>
+      <span id="pMember"></span>
+    </div>
+    <div class="pbtns">
+      <button id="pPrev" class="icon" aria-label="prev">⏮</button>
+      <button id="pNext" class="icon" aria-label="next">⏭</button>
+      <button id="pClose" class="icon" aria-label="close">✕</button>
+    </div>
+  </aside>
+
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
