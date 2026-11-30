@@ -436,7 +436,7 @@
     history.replaceState(null, "", location.search + "#/ai?q=" + encodeURIComponent(q) + (A.org !== "all" ? "&org=" + A.org : ""));
     renderAIResult();
     try {
-      const r = await fetch(`/api/search?q=${encodeURIComponent(q)}&lang=${S.lang}&org=${A.org}`);
+      const r = await fetch(`/api/search?q=${encodeURIComponent(q)}&lang=${S.lang}&org=${A.org}&v=4`, { cache: "no-store" });
       const d = await r.json().catch(() => ({ error: "server" }));
       if (!r.ok || d.error) A.err = d.error || "server"; else A.data = d;
     } catch { A.err = "server"; }

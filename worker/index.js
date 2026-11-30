@@ -9,6 +9,9 @@ const LANG_NAME = { "zh-TW": "Traditional Chinese (Taiwan)", ja: "Japanese", en:
 const PICK = 25;
 const CANDIDATES = 70;
 const MORE_MAX = 800;
+const NOSTORE = { "cache-control": "no-store" };
+// 太籠統、不能當成「指定歌手/歌名」的關鍵字
+const GENERIC = /^(cover|covers|covered|歌ってみた|うたってみた|翻唱|커버|song|songs|music|mv|vtuber|original|オリジナル|原創|原创|anime|アニメ|game|j-?pop|k-?pop|rock|ballad|live|3d|歌|曲|歌曲)$/i;
 
 let catalog = null, catalogAt = 0, channels = {}, modelName = null;
 const hits = new Map(); // 簡易流量限制（每個 IP 每分鐘最多 6 次）
@@ -37,9 +40,9 @@ async function search(req, env, ctx) {
 
   // 相同問題直接用快取（一天），省 AI 額度
   const cache = caches.default;
-  const cacheKey = new Request(`${url.origin}/api/search?q=${encodeURIComponent(q.toLowerCase())}&lang=${lang}&org=${org}&v=3`);
+  const cacheKey = new Request(`${url.origin}/api/search?q=${encodeURIComponent(q.toLowerCase())}&lang=${lang}&org=${org}&v=4`);
   const cached = await cache.match(cacheKey);
-  if (cached) return cached;
+  if (cached) return json(await cached.json(), 200, NOSTORE);
 
   // 流量限制
   const ip = req.headers.get("cf-connecting-ip") || "x";
@@ -100,11 +103,10 @@ async function search(req, env, ctx) {
   }
   // 其他所有符合條件的歌（依符合程度排序，不再呼叫 AI）
   const more = matches.filter((s) => !seen.has(s.id)).slice(0, MORE_MAX).map((s) => s.id);
-  const res = json(
-    { q, more, title: String(result.title || q).slice(0, 60), description: String(result.description || "").slice(0, 300), intent, songs },
-    200, { "cache-control": "public, max-age=86400" });
-  ctx.waitUntil(cache.put(cacheKey, res.clone()));
-  return res;
+  const body = { q, more, title: String(result.title || q).slice(0, 60), description: String(result.description || "").slice(0, 300), intent, songs };
+  // 伺服器端快取一天（省 AI 額度）；瀏覽器不快取，確保網站更新後看得到新結果
+  ctx.waitUntil(cache.put(cacheKey, json(body, 200, { "cache-control": "public, max-age=86400" })));
+  return json(body, 200, NOSTORE);
 }
 
 async function loadCatalog(req, env) {
@@ -168,7 +170,10 @@ Translate the request into search criteria:
 function rank(list, it, org) {
   const want = new Set(it.moods || []), avoid = new Set(it.avoid || []);
   const lo = Math.max(1, Math.min(5, it.energyMin || 1)), hi = Math.max(lo, Math.min(5, it.energyMax || 5));
-  const kws = (it.keywords || []).map((k) => k.toLowerCase()).filter((k) => k.length >= 2);
+  const hayOf = (s) => (s.t + " " + (channels[s.ch]?.name || "") + " " + (channels[s.ch]?.en || "")).toLowerCase();
+  const kws = (it.keywords || []).map((k) => k.toLowerCase().trim())
+    .filter((k) => k.length >= 2 && !GENERIC.test(k))
+    .filter((k) => list.filter((s) => hayOf(s).includes(k)).length <= list.length * 0.05); // 命中超過 5% 的歌就太籠統
   const scored = [];
   for (const s of list) {
     if (org !== "all" && s.org !== org) continue;
@@ -179,7 +184,7 @@ function rank(list, it, org) {
     m.forEach((x, i) => { if (want.has(x)) { sc += i === 0 ? 3 : 2; moodHit++; } if (avoid.has(x)) { sc -= 4; bad = true; } });
     const energyOk = !s.e || (s.e >= lo && s.e <= hi);
     if (s.e) sc += energyOk ? 2 : -Math.min(Math.abs(s.e - lo), Math.abs(s.e - hi));
-    const hay = (s.t + " " + (channels[s.ch]?.name || "") + " " + (channels[s.ch]?.en || "")).toLowerCase();
+    const hay = hayOf(s);
     let kwHit = false;
     for (const k of kws) if (hay.includes(k)) { sc += 6; kwHit = true; }
     const pop = Math.log10((s.v || 0) + 10) * 0.35;
