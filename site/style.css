@@ -214,3 +214,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px
 .pvol .icon.sm { flex: 0 0 32px; width: 32px; height: 32px; padding: 0; }
 #pVol { min-width: 0; width: 100%; }
 .pctrl { min-width: 0; }
+
+.icon.play { width: 46px; height: 46px; border-radius: 50%; background: var(--text); color: #14152a; border-color: var(--text); }
+.icon.play:hover { background: #fff; }
+.pbtns { align-items: center; }

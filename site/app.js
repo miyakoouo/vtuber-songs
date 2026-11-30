@@ -502,8 +502,23 @@
   const ICON = {
     repeat: (one) => svg(`<path d="M4 12v-3a3 3 0 0 1 3-3h13m-3-3 3 3-3 3"/><path d="M20 12v3a3 3 0 0 1-3 3H4m3 3-3-3 3-3"/>`,
       one ? `<path d="M11 11l1-1v4" stroke-width="2.2"/>` : ""),
+    play: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>`,
+    pause: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg>`,
+    prev: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="4" y="5" width="2.6" height="14" rx="1"/><path d="M20 5.9v12.2a1 1 0 0 1-1.55.83L9.6 12.83a1 1 0 0 1 0-1.66l8.85-6.1A1 1 0 0 1 20 5.9z"/></svg>`,
+    next: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="17.4" y="5" width="2.6" height="14" rx="1"/><path d="M4 5.9v12.2a1 1 0 0 0 1.55.83l8.85-6.1a1 1 0 0 0 0-1.66L5.55 5.07A1 1 0 0 0 4 5.9z"/></svg>`,
+    close: svg(`<path d="M6 6l12 12M18 6 6 18"/>`),
     shuffle: svg(`<path d="M18 4l3 3-3 3"/><path d="M18 20l3-3-3-3"/><path d="M3 7h3a5 5 0 0 1 5 5 5 5 0 0 0 5 5h5"/><path d="M21 7h-5a4.98 4.98 0 0 0-3 1m-4 8a4.98 4.98 0 0 1-3 1H3"/>`),
   };
+  let playing = false;
+  function renderPlayBtn() {
+    const b = $("#pPlay");
+    b.innerHTML = playing ? ICON.pause : ICON.play;
+    b.title = T(playing ? "pause" : "play"); b.setAttribute("aria-label", b.title);
+  }
+  function togglePlay() {
+    if (!ytPlayer?.getPlayerState) return;
+    if (playing) ytPlayer.pauseVideo(); else ytPlayer.playVideo();
+  }
   let toastTimer;
   function playerToast(text) {
     const el = $("#pMode");
@@ -519,6 +534,9 @@
     lb.classList.toggle("on", P.loop !== "off");
     lb.classList.toggle("dim", P.loop === "off");
     $("#pShuf").innerHTML = ICON.shuffle;
+    $("#pPrev").innerHTML = ICON.prev; $("#pNext").innerHTML = ICON.next; $("#pClose").innerHTML = ICON.close;
+    $("#pPrev").title = T("prev"); $("#pNext").title = T("next"); $("#pClose").title = T("close");
+    renderPlayBtn();
     $("#pShuf").classList.toggle("dim", !P.shuffle);
     const sb = $("#pShuf");
     sb.title = T(P.shuffle ? "shuffleOn" : "shuffleOff"); sb.classList.toggle("on", P.shuffle);
@@ -573,7 +591,11 @@
         playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
         events: {
           onReady: applyVolume,
-          onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED) onEnded(); },
+          onStateChange: (e) => {
+            playing = e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.BUFFERING;
+            renderPlayBtn();
+            if (e.data === YT.PlayerState.ENDED) onEnded();
+          },
           onError: () => setTimeout(() => { const n = nextIndex(1); if (n >= 0 && n !== qi) playAt(n); }, 800),
         },
       });
@@ -647,6 +669,13 @@
     if (ytPlayer?.getCurrentTime && ytPlayer.getCurrentTime() > 3) return ytPlayer.seekTo(0);
     const n = nextIndex(-1); if (n >= 0) playAt(n);
   };
+  $("#pPlay").onclick = togglePlay;
+  // 空白鍵：播放／暫停（在輸入框裡打字時不觸發）
+  document.addEventListener("keydown", (e) => {
+    if (e.code !== "Space" || $("#player").hidden) return;
+    if (e.target.closest("input, textarea, select, button, [contenteditable]")) return;
+    e.preventDefault(); togglePlay();
+  });
   $("#pLoop").onclick = () => {
     P.loop = { off: "all", all: "one", one: "off" }[P.loop]; store.set("loop", P.loop); renderPlayerCtrl();
     playerToast(T({ off: "loopOff", all: "loopAll", one: "loopOne" }[P.loop]));
@@ -661,7 +690,7 @@
     store.set("vol", P.vol); store.set("muted", P.muted ? "1" : "0"); applyVolume(); renderPlayerCtrl();
   };
   $("#pClose").onclick = () => {
-    ytPlayer?.stopVideo(); $("#player").hidden = true; qi = -1;
+    ytPlayer?.stopVideo(); $("#player").hidden = true; qi = -1; playing = false;
     document.querySelectorAll(".card.playing").forEach((c) => c.classList.remove("playing"));
   };
   window.addEventListener("hashchange", route);
