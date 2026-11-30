@@ -129,6 +129,7 @@
     document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = T(el.dataset.i18n)));
     document.title = T("title");
     $("#q").placeholder = T("search");
+    $("#q2").placeholder = T("search");
     $("#mq").placeholder = T("searchMembers");
     $("#lang").value = S.lang;
     fillSelect($("#sort"), [["newest", T("newest")], ["oldest", T("oldest")], ["views", T("views")]], S.sort);
@@ -233,7 +234,7 @@
     const b = e.target.closest(".mchip"); if (!b) return;
     setMembers(selMembers().filter((x) => x !== b.dataset.id)); updateSongs();
   });
-  document.addEventListener("click", (e) => { if (!e.target.closest("#mpick")) $("#mpPanel").hidden = true; });
+  document.addEventListener("click", (e) => { if (!e.composedPath().some((el) => el.id === "mpick")) $("#mpPanel").hidden = true; });
 
   // ---------- 歌曲頁 ----------
   function renderSongControls() {
@@ -565,6 +566,14 @@
     up: svg(`<path d="M6 15l6-6 6 6"/>`),
     shuffle: svg(`<path d="M18 4l3 3-3 3"/><path d="M18 20l3-3-3-3"/><path d="M3 7h3a5 5 0 0 1 5 5 5 5 0 0 0 5 5h5"/><path d="M21 7h-5a4.98 4.98 0 0 0-3 1m-4 8a4.98 4.98 0 0 1-3 1H3"/>`),
   };
+  // 播放器大小：full（完整）、mini（直向手機：200×200 小影片）、bar（橫向/矮螢幕：收成一條並暫停）
+  const mqShort = window.matchMedia("(max-height: 500px) and (min-width: 601px)");
+  const playerMode = () => {
+    const m = store.get("mini");
+    if (mqShort.matches) return m === "bar" ? "bar" : "full";
+    return m === "1" ? "mini" : "full";
+  };
+  mqShort.addEventListener("change", () => renderPlayerCtrl());
   let playing = false;
   function renderPlayBtn() {
     const b = $("#pPlay");
@@ -603,10 +612,11 @@
     $("#pPrev").innerHTML = ICON.prev; $("#pNext").innerHTML = ICON.next; $("#pClose").innerHTML = ICON.close;
     $("#pPrev").title = T("prev"); $("#pNext").title = T("next"); $("#pClose").title = T("close");
     renderPlayBtn();
-    const mini = store.get("mini") === "1";
-    $("#player").classList.toggle("mini", mini);
-    $("#pMin").innerHTML = mini ? ICON.up : ICON.down;
-    $("#pMin").title = T(mini ? "expand" : "minimize"); $("#pMin").setAttribute("aria-label", $("#pMin").title);
+    const mode = playerMode();
+    $("#player").classList.toggle("mini", mode === "mini");
+    $("#player").classList.toggle("collapsed", mode === "bar");
+    $("#pMin").innerHTML = mode === "full" ? ICON.down : ICON.up;
+    $("#pMin").title = T(mode === "full" ? "minimize" : "expand"); $("#pMin").setAttribute("aria-label", $("#pMin").title);
     $("#pShuf").classList.toggle("dim", !P.shuffle);
     const sb = $("#pShuf");
     sb.title = T(P.shuffle ? "shuffleOn" : "shuffleOff"); sb.classList.toggle("on", P.shuffle);
@@ -664,6 +674,7 @@
           onReady: applyVolume,
           onStateChange: (e) => {
             playing = e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.BUFFERING;
+            if (playing && playerMode() === "bar") { store.set("mini", "0"); renderPlayerCtrl(); } // 收起狀態下開始播放 → 自動展開
             renderPlayBtn();
             if (e.data === YT.PlayerState.ENDED) onEnded();
           },
@@ -698,6 +709,7 @@
     $("#viewMembers").hidden = view !== "members";
     $("#viewMember").hidden = view !== "member";
     $("#viewAI").hidden = view !== "ai";
+    if (view !== "songs") setBar(false);
     document.querySelectorAll("[data-nav]").forEach((a) =>
       a.classList.toggle("on", a.dataset.nav === (view === "member" ? "members" : view)));
     render();
@@ -740,8 +752,40 @@
     const n = nextIndex(-1); if (n >= 0) playAt(n);
   };
   $("#pPlay").onclick = togglePlay;
-  $("#fToggle").onclick = () => $("#songControls").classList.toggle("open");
-  $("#pMin").onclick = () => { store.set("mini", store.get("mini") === "1" ? "0" : "1"); renderPlayerCtrl(); };
+  // ---------- 手機版：往下滑後出現的精簡搜尋列 ----------
+  const mqMobile = window.matchMedia("(max-width: 600px), (max-height: 500px)");
+  function setPanel(open) {
+    const panel = $("#fPanel"), body = $("#fBody");
+    if (open) { panel.appendChild(body); panel.hidden = false; }
+    else { $("#fHome").appendChild(body); panel.hidden = true; $("#mpPanel").hidden = true; }
+    $("#fToggle").classList.toggle("on", open);
+  }
+  function setBar(show) {
+    const bar = $("#stickyBar");
+    if (bar.classList.contains("show") === show) return;
+    bar.classList.toggle("show", show);
+    bar.setAttribute("aria-hidden", show ? "false" : "true");
+    if (!show) setPanel(false);
+  }
+  new IntersectionObserver(([e]) => {
+    setBar(mqMobile.matches && view === "songs" && !e.isIntersecting && e.boundingClientRect.top < 0);
+  }).observe($("#songControls"));
+  mqMobile.addEventListener("change", () => { if (!mqMobile.matches) setBar(false); });
+  $("#fToggle").onclick = (e) => { e.stopPropagation(); setPanel($("#fPanel").hidden); };
+  document.addEventListener("click", (e) => {
+    const inside = (id) => e.composedPath().some((el) => el.id === id); // 點擊當下的路徑（元素之後被重繪也不影響）
+    if (!$("#fPanel").hidden && !inside("stickyBar")) setPanel(false);
+  });
+  $("#q2").oninput = (e) => { $("#q").value = e.target.value; $("#q").dispatchEvent(new Event("input")); };
+  $("#q").addEventListener("input", (e) => { if ($("#q2") !== document.activeElement) $("#q2").value = e.target.value; });
+  $("#pMin").onclick = () => {
+    if (mqShort.matches) {
+      const toBar = playerMode() !== "bar";
+      store.set("mini", toBar ? "bar" : "0");
+      if (toBar && playing) ytPlayer?.pauseVideo(); // 收起時暫停（YouTube 規定播放中的影片至少要 200×200）
+    } else store.set("mini", store.get("mini") === "1" ? "0" : "1");
+    renderPlayerCtrl();
+  };
   $("#pSeek").addEventListener("input", (e) => {
     seeking = true;
     const d = ytPlayer?.getDuration?.() || 0;
@@ -789,7 +833,7 @@
     songs = s; channels = c; meta = m; extra = x || {};
     buildIndex();
     $("#demoBanner").hidden = !songs.some((v) => v.demo);
-    $("#q").value = S.q;
+    $("#q").value = S.q; $("#q2").value = S.q;
     applyText();
     renderPlayerCtrl();
     route();

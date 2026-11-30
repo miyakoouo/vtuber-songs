@@ -264,18 +264,48 @@ footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px
 .mchip b { color: var(--muted); margin-left: 2px; }
 .mchip:hover b { color: var(--text); }
 
-/* 搜尋列＋篩選按鈕 */
+/* 搜尋列＋篩選按鈕（手機版往下滑才出現） */
+.stickybar { display: none; }
 .qrow { display: flex; gap: 8px; }
-.qrow #q { flex: 1; min-width: 0; }
-.ftoggle { display: none; align-items: center; gap: 6px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 0 14px; cursor: pointer; color: var(--text); font-size: 14px; white-space: nowrap; }
+.qrow input { flex: 1; min-width: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; outline: none; color: var(--text); }
+.qrow input:focus { border-color: var(--accent); }
+.ftoggle { display: inline-flex; align-items: center; gap: 6px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 0 14px; cursor: pointer; color: var(--text); font-size: 14px; white-space: nowrap; }
+.ftoggle.on { border-color: var(--accent); }
 .ftoggle b { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: #fff; font-size: 12px; line-height: 20px; text-align: center; }
 .ftoggle b[hidden] { display: none; }
-@media (max-width: 600px) {
-  #songControls { position: sticky; top: 0; z-index: 15; margin: 8px 0 0; border-radius: 0 0 14px 14px; border-top: none;
-    padding: 8px 12px; gap: 10px; background: color-mix(in srgb, var(--panel) 94%, transparent); backdrop-filter: blur(12px); }
-  #songControls #q { padding: 10px 12px; }
-  .ftoggle { display: inline-flex; }
-  #songControls.open .ftoggle { border-color: var(--accent); }
-  #songControls:not(.open) > :not(.qrow) { display: none !important; }
-  #songControls.open { max-height: 75vh; overflow-y: auto; }
+#fHome, #fBody { display: grid; gap: 12px; }
+@media (max-height: 500px) and (min-width: 601px) { .controls { position: static; } }
+@media (max-width: 600px), (max-height: 500px) {
+  .stickybar { display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 25; padding: 8px 12px;
+    background: color-mix(in srgb, var(--panel) 94%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line);
+    transform: translateY(-110%); transition: transform .25s ease; }
+  .stickybar.show { transform: none; }
+  .fpanel { margin-top: 10px; max-height: 70vh; overflow-y: auto; padding-bottom: 4px; }
+  .fpanel { overflow-x: hidden; }
+  .fpanel .mpick, .fpanel .row, .fpanel .selects { flex-wrap: wrap; min-width: 0; }
+  .fpanel .mppanel { position: static; flex-basis: 100%; width: 100%; box-sizing: border-box; margin-top: 4px; box-shadow: none; }
+  .fpanel .mpbtn { flex: 1; min-width: 0; }
+  .fpanel .mplist { max-height: 40vh; }
+  .mpick { flex-wrap: wrap; }
+  .mppanel { width: min(340px, calc(100vw - 48px)); }
+}
+
+/* 按鈕區不被壓縮，歌名太長就截斷（避免橫向手機時重疊） */
+.pctrl { flex-shrink: 0; min-width: auto; }
+.pinfo { min-width: 0; flex: 1 1 0; grid-template-columns: minmax(0, 1fr); }
+.pinfo strong { display: block; }
+
+/* 橫向手機／矮螢幕：顯示縮小鍵，可收成一條 */
+@media (max-height: 500px) and (min-width: 601px) {
+  .minbtn { display: inline-grid; }
+  body { padding-bottom: 240px !important; }
+  .player { bottom: 8px; padding: 8px; gap: 10px; }
+  .pbtns { gap: 3px; }
+  .pbtns .icon { width: 36px; height: 36px; }
+  .pbtns .icon.play { width: 42px; height: 42px; }
+  .player.collapsed { padding: 6px 10px; }
+  .player.collapsed .pframe { width: 0; height: 0; min-height: 0; margin: 0; }
+  .player.collapsed .pinfo small, .player.collapsed #pMember, .player.collapsed .pprog, .player.collapsed .pvol,
+  .player.collapsed #pShuf, .player.collapsed #pLoop, .player.collapsed #pPrev { display: none; }
+  .player.collapsed .pctrl { gap: 0; }
 }
