@@ -101,7 +101,8 @@ footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px
 .strip { margin: 16px clamp(16px, 4vw, 48px) 0; }
 .striphead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .striphead h2, .striphead h3 { margin: 0; font-size: 18px; }
-.striprow { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 2px 10px; scrollbar-width: thin; }
+.striprow { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 2px 10px; scrollbar-width: none; }
+.striprow::-webkit-scrollbar { display: none; }
 .sm { flex: 0 0 96px; scroll-snap-align: start; text-align: center; color: inherit; text-decoration: none; display: grid; justify-items: center; gap: 4px; }
 .sm .nm { font-size: 13px; max-width: 96px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sm small { color: var(--muted); font-size: 11.5px; }
