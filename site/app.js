@@ -30,12 +30,13 @@
     sort: params.get("sort") || "newest",
     period: params.get("period") || "any",
     mood: params.get("mood") || "",
+    artist: params.get("artist") || "",
     q: params.get("q") || "",
   };
   const M = { q: "", org: "all", sort: "songs", grad: false, type: "all" };
   const syncURL = () => {
     const p = new URLSearchParams();
-    const defs = { org: "all", type: "all", member: "", sort: "newest", period: "any", mood: "", q: "" };
+    const defs = { org: "all", type: "all", member: "", artist: "", sort: "newest", period: "any", mood: "", q: "" };
     for (const [k, d] of Object.entries(defs)) if (S[k] !== d) p.set(k, S[k]);
     p.set("lang", S.lang);
     history.replaceState(null, "", "?" + p.toString() + location.hash);
@@ -93,6 +94,8 @@
   };
   const colorOf = (id) => extra[id]?.color || orgOf(channels[id]?.org)?.color || "#8f7bff";
   const memberLink = (id) => `#/member/${encodeURIComponent(id)}`;
+  const artistName = (s) => (S.lang === "ja" || S.lang === "zh-TW" ? s.a : s.ae || s.a) || "";
+  const artistLink = (a) => `#/artist/${encodeURIComponent(a)}`;
 
   function buildIndex() {
     byCh = {};
@@ -143,7 +146,7 @@
           <a class="who" href="${memberLink(s.ch)}">${av ? `<img src="${esc(av)}" alt="" loading="lazy">` : `<i class="dot" style="background:${org?.color}"></i>`}<span>${esc(chName(s.ch))}</span></a>
           <span>${fmtDate(s.pub)}</span>
         </div>
-        <div class="meta"><span>${esc(T("viewsN", { n: fmtNum(s.v) }))}</span></div>
+        <div class="meta"><span>${esc(T("viewsN", { n: fmtNum(s.v) }))}</span>${s.a ? `<a class="orig" href="${artistLink(s.a)}">🎤 ${esc(T("origBy", { a: artistName(s) }))}</a>` : ""}</div>
         ${reason ? `<div class="reason">💬 ${esc(reason)}</div>` : ""}
         ${(s.mood || []).length ? `<div class="tags">${s.mood.map((m) => `<span class="tag">${esc(moodLabel(m))}</span>`).join("")}</div>` : ""}
       </div>
@@ -178,6 +181,10 @@
       .sort((a, b) => a[1].localeCompare(b[1], locale()));
     fillSelect($("#member"), [["", T("allMembers")], ...members], S.member);
     const present = new Set(songs.flatMap((s) => s.mood || []));
+    const ac = {}, aname = {};
+    for (const s of songs) if (s.a && (S.org === "all" || s.org === S.org)) { ac[s.a] = (ac[s.a] || 0) + 1; aname[s.a] = artistName(s); }
+    const artists = Object.keys(ac).filter((a) => ac[a] >= 2 || a === S.artist).sort((a, b) => ac[b] - ac[a]);
+    fillSelect($("#artist"), [["", T("allArtists")], ...artists.map((a) => [a, `${aname[a]} (${ac[a]})`])], S.artist);
     const moods = [...MOOD_ORDER.filter((m) => present.has(m)), ...[...present].filter((m) => !MOOD_ORDER.includes(m))];
     $("#moodRow").hidden = !moods.length;
     if (moods.length) chips($("#moodChips"), [["", T("all")], ...moods.map((m) => [m, moodLabel(m)])], S.mood, (v) => { S.mood = v; updateSongs(); });
@@ -190,9 +197,11 @@
       (S.org === "all" || s.org === S.org) &&
       (S.type === "all" || s.type === S.type) &&
       (!S.member || s.ch === S.member) &&
+      (!S.artist || s.a === S.artist) &&
       (!S.mood || (s.mood || []).includes(S.mood)) &&
       (!since || new Date(s.pub).getTime() >= since) &&
       (!q || s.t.toLowerCase().includes(q) || chName(s.ch).toLowerCase().includes(q) ||
+        [s.a, s.ae, s.os].some((x) => x && x.toLowerCase().includes(q)) ||
         (channels[s.ch]?.name || "").toLowerCase().includes(q)));
     list.sort(sorter(S.sort));
   }
@@ -490,7 +499,12 @@
   function route() {
     const h = location.hash.replace(/^#/, "") || "/";
     const [path, qs] = h.split("?");
-    if (path.startsWith("/member/")) { view = "member"; memberId = decodeURIComponent(path.slice(8)); M.type = "all"; }
+    if (path.startsWith("/artist/")) {
+      S.artist = decodeURIComponent(path.slice(8)); S.org = "all"; S.member = ""; S.q = ""; $("#q").value = "";
+      history.replaceState(null, "", location.search + "#/");
+      view = "songs";
+    }
+    else if (path.startsWith("/member/")) { view = "member"; memberId = decodeURIComponent(path.slice(8)); M.type = "all"; }
     else if (path.startsWith("/ai")) {
       view = "ai";
       const p = new URLSearchParams(qs || "");
@@ -527,6 +541,7 @@
   $("#mSort").onchange = (e) => { M.sort = e.target.value; renderMembers(); };
   $("#mGrad").onchange = (e) => { M.grad = e.target.checked; renderMembers(); };
   $("#member").onchange = (e) => { S.member = e.target.value; updateSongs(); };
+  $("#artist").onchange = (e) => { S.artist = e.target.value; updateSongs(); };
   $("#sort").onchange = (e) => { S.sort = e.target.value; updateSongs(); };
   $("#period").onchange = (e) => { S.period = e.target.value; updateSongs(); };
   $("#loadMore").onclick = () => { shown += PAGE; renderSongGrid(); };

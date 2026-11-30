@@ -1,6 +1,7 @@
 // 介面文字：繁中 / 日文 / 英文 / 韓文
 window.I18N = {
   "zh-TW": {
+    origArtist: "原唱", allArtists: "所有原唱", origBy: "原唱：{a}",
     aiMore: "更多符合的歌曲（{n} 首）",
     navAI: "AI 找歌",
     aiTitle: "用一句話找歌", aiSub: "描述你現在的心情或場景，AI 會從所有歌曲裡幫你挑一張合輯。",
@@ -36,6 +37,7 @@ window.I18N = {
     notFound: "找不到這位成員",
   },
   ja: {
+    origArtist: "原曲", allArtists: "すべてのアーティスト", origBy: "原曲：{a}",
     aiMore: "その他の該当曲（{n} 曲）",
     navAI: "AIで探す",
     aiTitle: "ひとことで曲を探す", aiSub: "今の気分やシーンを書くと、AIが全楽曲からプレイリストを作ります。",
@@ -71,6 +73,7 @@ window.I18N = {
     notFound: "メンバーが見つかりません",
   },
   en: {
+    origArtist: "Original artist", allArtists: "All artists", origBy: "Original: {a}",
     aiMore: "More matching songs ({n})",
     navAI: "AI Finder",
     aiTitle: "Find songs with one sentence", aiSub: "Describe your mood or scene and AI will build a playlist from every song.",
@@ -106,6 +109,7 @@ window.I18N = {
     notFound: "Member not found",
   },
   ko: {
+    origArtist: "원곡", allArtists: "모든 아티스트", origBy: "원곡: {a}",
     aiMore: "더 많은 추천곡 ({n}곡)",
     navAI: "AI 추천",
     aiTitle: "한 문장으로 노래 찾기", aiSub: "지금 기분이나 상황을 적으면 AI가 전체 곡에서 플레이리스트를 만들어 줍니다.",

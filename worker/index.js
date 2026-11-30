@@ -40,7 +40,7 @@ async function search(req, env, ctx) {
 
   // 相同問題直接用快取（一天），省 AI 額度
   const cache = caches.default;
-  const cacheKey = new Request(`${url.origin}/api/search?q=${encodeURIComponent(q.toLowerCase())}&lang=${lang}&org=${org}&v=4`);
+  const cacheKey = new Request(`${url.origin}/api/search?q=${encodeURIComponent(q.toLowerCase())}&lang=${lang}&org=${org}&v=5`);
   const cached = await cache.match(cacheKey);
   if (cached) return json(await cached.json(), 200, NOSTORE);
 
@@ -170,7 +170,7 @@ Translate the request into search criteria:
 function rank(list, it, org) {
   const want = new Set(it.moods || []), avoid = new Set(it.avoid || []);
   const lo = Math.max(1, Math.min(5, it.energyMin || 1)), hi = Math.max(lo, Math.min(5, it.energyMax || 5));
-  const hayOf = (s) => (s.t + " " + (channels[s.ch]?.name || "") + " " + (channels[s.ch]?.en || "")).toLowerCase();
+  const hayOf = (s) => [s.t, s.a, s.ae, s.os, channels[s.ch]?.name, channels[s.ch]?.en].filter(Boolean).join(" ").toLowerCase();
   const kws = (it.keywords || []).map((k) => k.toLowerCase().trim())
     .filter((k) => k.length >= 2 && !GENERIC.test(k))
     .filter((k) => list.filter((s) => hayOf(s).includes(k)).length <= list.length * 0.05); // 命中超過 5% 的歌就太籠統
@@ -207,7 +207,7 @@ function rank(list, it, org) {
 }
 
 function pickPrompt(q, lang, cands, strict) {
-  const lines = cands.map((s, n) => `${n}. ${s.t} [${(s.mood || []).join("/")}, energy ${s.e || "?"}]`).join("\n");
+  const lines = cands.map((s, n) => `${n}. ${s.t}${s.a ? ` (original: ${s.os || "?"} by ${s.a})` : ""} [${(s.mood || []).join("/")}, energy ${s.e || "?"}]`).join("\n");
   return `You are curating a playlist of VTuber songs for this request:
 "${q}"
 

@@ -11,6 +11,7 @@ const P = (...p) => path.join(ROOT, ...p);
 const KEY = process.env.GEMINI_API_KEY;
 const MAX_REQ = Number(process.env.TAG_MAX_REQUESTS || 30);
 const BATCH = 40;
+const VERSION = 2; // 標籤格式版本：2 = 加上原曲名稱與原唱者（舊版本的歌會重新貼一次）
 const API = "https://generativelanguage.googleapis.com/v1beta";
 
 // 固定的標籤清單（網站會把這些英文代號翻成四種語言）
@@ -67,6 +68,13 @@ Pick 1 to 3 mood keys from this fixed list (most fitting first):
 ${vocab}
 Also rate energy from 1 (very calm) to 5 (very intense).
 
+For COVERS also identify the original song:
+- song: the original song title in its original script (e.g. "Lemon", "アイドル", "밤양갱")
+- artist: the original artist's official name in its original script (e.g. "米津玄師", "YOASOBI", "Ado", "初音ミク" for vocaloid songs use the producer name like "DECO*27")
+- artistEn: the same artist's common English/romanized name (e.g. "Kenshi Yonezu", "YOASOBI", "DECO*27")
+Use your knowledge; the video title may only contain the song name. If you are not sure, use empty strings.
+For ORIGINAL songs leave song, artist and artistEn empty.
+
 Videos:
 ${lines.join("\n")}`;
 }
@@ -79,8 +87,11 @@ const schema = {
       i: { type: "INTEGER" },
       mood: { type: "ARRAY", items: { type: "STRING", enum: Object.keys(MOODS) } },
       energy: { type: "INTEGER" },
+      song: { type: "STRING" },
+      artist: { type: "STRING" },
+      artistEn: { type: "STRING" },
     },
-    required: ["i", "mood", "energy"],
+    required: ["i", "mood", "energy", "song", "artist", "artistEn"],
   },
 };
 
@@ -109,7 +120,7 @@ async function callGemini(model, batch) {
   throw new Error("RATE_LIMIT");
 }
 
-const todo = songs.filter((s) => !s.mt && !s.demo);
+const todo = songs.filter((s) => (s.mt || 0) < VERSION && !s.demo);
 console.log(`🏷️ 還沒貼標籤的歌：${todo.length} 首`);
 let done = 0, reqs = 0;
 try {
@@ -125,7 +136,13 @@ try {
         if (!s) continue;
         s.mood = [...new Set((r.mood || []).filter((m) => m in MOODS))].slice(0, 3);
         s.e = Math.min(5, Math.max(1, Number(r.energy) || 3));
-        s.mt = 1;
+        const clean = (x) => String(x || "").trim().slice(0, 80);
+        if (s.type === "cover" && clean(r.artist)) {
+          s.os = clean(r.song);       // 原曲名稱
+          s.a = clean(r.artist);      // 原唱者（原文）
+          s.ae = clean(r.artistEn);   // 原唱者（英文）
+        } else { delete s.os; delete s.a; delete s.ae; }
+        s.mt = VERSION;
         done++;
       }
       await sleep(5000); // 放慢速度，避免超過免費額度的每分鐘上限
@@ -139,9 +156,14 @@ try {
 // 手動修正：config/overrides.json 的 setMood
 for (const [id, moods] of Object.entries(overrides.setMood || {})) {
   const s = songs.find((x) => x.id === id);
-  if (s) { s.mood = moods.filter((m) => m in MOODS); s.mt = 1; }
+  if (s) { s.mood = moods.filter((m) => m in MOODS); s.mt = VERSION; }
+}
+// 手動修正原唱者：config/overrides.json 的 setArtist，例如 { "影片ID": ["米津玄師", "Kenshi Yonezu", "Lemon"] }
+for (const [id, [a, ae, os] = []] of Object.entries(overrides.setArtist || {})) {
+  const s = songs.find((x) => x.id === id);
+  if (s) Object.assign(s, { a: a || "", ae: ae || "", os: os || s.os || "" });
 }
 
 fs.writeFileSync(songsPath, JSON.stringify(songs) + "\n");
-const left = songs.filter((s) => !s.mt && !s.demo).length;
+const left = songs.filter((s) => (s.mt || 0) < VERSION && !s.demo).length;
 console.log(`✅ 這次貼了 ${done} 首（呼叫 ${reqs} 次），還有 ${left} 首等下次`);
