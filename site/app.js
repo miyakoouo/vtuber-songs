@@ -598,7 +598,7 @@
     shuffle: svg(`<path d="M18 4l3 3-3 3"/><path d="M18 20l3-3-3-3"/><path d="M3 7h3a5 5 0 0 1 5 5 5 5 0 0 0 5 5h5"/><path d="M21 7h-5a4.98 4.98 0 0 0-3 1m-4 8a4.98 4.98 0 0 1-3 1H3"/>`),
   };
   // 播放器大小：full（完整）、mini（直向手機：200×200 小影片）、bar（橫向/矮螢幕：收成一條並暫停）
-  const mqShort = window.matchMedia("(min-width: 601px) and (max-width: 1100px), (min-width: 601px) and (max-height: 500px)");
+  const mqShort = window.matchMedia("(min-width: 601px) and (max-width: 1100px), (min-width: 601px) and (max-height: 500px), (min-width: 601px) and (hover: none) and (pointer: coarse) and (max-width: 1400px)"); // 平板（含觸控大螢幕）
   const playerMode = () => {
     const m = store.get("mini");
     if (mqShort.matches) return m === "bar" ? "bar" : "full";
@@ -784,7 +784,7 @@
   };
   $("#pPlay").onclick = togglePlay;
   // ---------- 手機版：往下滑後出現的精簡搜尋列 ----------
-  const mqMobile = window.matchMedia("(max-width: 1100px), (max-height: 500px)");
+  const mqMobile = window.matchMedia("(max-width: 1100px), (max-height: 500px), (hover: none) and (pointer: coarse) and (max-width: 1400px)");
   function setPanel(open) {
     const panel = $("#fPanel"), body = $("#fBody");
     if (open) { panel.appendChild(body); panel.hidden = false; }
