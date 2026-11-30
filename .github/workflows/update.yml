@@ -33,6 +33,13 @@ jobs:
           QUOTA_BUDGET: "2400"
         run: node scripts/crawl.mjs
 
+      - name: AI 氛圍標籤
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TAG_MAX_REQUESTS: "30"
+        run: node scripts/tag-moods.mjs
+
       - name: 存回 GitHub
         run: |
           git config user.name "song-bot"
