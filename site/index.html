@@ -126,10 +126,18 @@
       <strong id="pTitle"></strong>
       <a id="pMember" href="#/"></a>
     </div>
-    <div class="pbtns">
-      <button id="pPrev" class="icon" aria-label="prev">⏮</button>
-      <button id="pNext" class="icon" aria-label="next">⏭</button>
-      <button id="pClose" class="icon" aria-label="close">✕</button>
+    <div class="pctrl">
+      <div class="pbtns">
+        <button id="pShuf" class="icon" aria-label="shuffle">🔀</button>
+        <button id="pPrev" class="icon" aria-label="prev">⏮</button>
+        <button id="pNext" class="icon" aria-label="next">⏭</button>
+        <button id="pLoop" class="icon" aria-label="loop">🔁</button>
+        <button id="pClose" class="icon" aria-label="close">✕</button>
+      </div>
+      <div class="pvol">
+        <button id="pMute" class="icon sm" aria-label="mute">🔊</button>
+        <input id="pVol" type="range" min="0" max="100" step="1" aria-label="volume" />
+      </div>
     </div>
   </aside>
 

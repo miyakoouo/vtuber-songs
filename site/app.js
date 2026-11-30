@@ -491,14 +491,62 @@
     });
     return ytReady;
   }
+  // 播放設定（會記住）
+  const P = {
+    loop: ["off", "all", "one"].includes(store.get("loop")) ? store.get("loop") : "off",
+    shuffle: store.get("shuffle") === "1",
+    vol: Number.isFinite(+store.get("vol")) && store.get("vol") !== null ? +store.get("vol") : 70,
+    muted: store.get("muted") === "1",
+  };
+  let history_ = [];   // 隨機播放時記錄播過的順序，讓「上一首」能回去
+  function renderPlayerCtrl() {
+    const L = { off: ["🔁", "loopOff"], all: ["🔁", "loopAll"], one: ["🔂", "loopOne"] }[P.loop];
+    const lb = $("#pLoop");
+    lb.textContent = L[0]; lb.title = T(L[1]); lb.setAttribute("aria-label", T(L[1]));
+    lb.classList.toggle("on", P.loop !== "off");
+    const sb = $("#pShuf");
+    sb.title = T(P.shuffle ? "shuffleOn" : "shuffleOff"); sb.classList.toggle("on", P.shuffle);
+    const mb = $("#pMute");
+    mb.textContent = P.muted || P.vol === 0 ? "🔇" : P.vol < 40 ? "🔉" : "🔊";
+    mb.title = T(P.muted ? "unmute" : "mute");
+    $("#pVol").value = P.muted ? 0 : P.vol;
+    $("#pVol").title = T("volume");
+    $("#pVol").style.setProperty("--p", (P.muted ? 0 : P.vol) + "%");
+  }
+  function applyVolume() {
+    if (!ytPlayer?.setVolume) return;
+    ytPlayer.setVolume(P.vol);
+    if (P.muted || P.vol === 0) ytPlayer.mute(); else ytPlayer.unMute();
+  }
+  function nextIndex(step) {
+    if (!queue.length) return -1;
+    if (P.shuffle && step > 0) {
+      if (queue.length === 1) return P.loop === "off" ? -1 : 0;
+      let n; do { n = Math.floor(Math.random() * queue.length); } while (n === qi);
+      return n;
+    }
+    if (P.shuffle && step < 0 && history_.length > 1) { history_.pop(); return history_.pop(); }
+    let n = qi + step;
+    if (n >= queue.length) n = P.loop === "all" ? 0 : -1;
+    if (n < 0 && step < 0) n = P.loop === "all" ? queue.length - 1 : 0;
+    return n;
+  }
+  function onEnded() {
+    if (P.loop === "one") { ytPlayer.seekTo(0); ytPlayer.playVideo(); return; }
+    const n = nextIndex(1);
+    if (n >= 0) playAt(n);
+  }
+
   async function playAt(i) {
     if (i < 0 || i >= queue.length) return;
     qi = i;
+    history_.push(i); if (history_.length > 200) history_.shift();
     const s = queue[qi];
     $("#player").hidden = false;
     $("#pTitle").textContent = s.t;
     $("#pMember").textContent = chName(s.ch);
     $("#pMember").href = memberLink(s.ch);
+    renderPlayerCtrl();
     document.querySelectorAll(".card.playing").forEach((c) => c.classList.remove("playing"));
     document.querySelectorAll(`.card[data-id="${CSS.escape(s.id)}"]`).forEach((c) => c.classList.add("playing"));
     await loadYT();
@@ -508,11 +556,12 @@
         videoId: s.id,
         playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
         events: {
-          onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED) playAt(qi + 1); },
-          onError: () => setTimeout(() => playAt(qi + 1), 800),
+          onReady: applyVolume,
+          onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED) onEnded(); },
+          onError: () => setTimeout(() => { const n = nextIndex(1); if (n >= 0 && n !== qi) playAt(n); }, 800),
         },
       });
-    } else ytPlayer.loadVideoById(s.id);
+    } else { ytPlayer.loadVideoById(s.id); applyVolume(); }
   }
 
   // ---------- 路由（#/、#/members、#/member/頻道ID） ----------
@@ -554,7 +603,7 @@
   }
 
   // ---------- 事件 ----------
-  $("#lang").onchange = (e) => { S.lang = e.target.value; store.set("lang", S.lang); applyText(); syncURL(); render(); };
+  $("#lang").onchange = (e) => { S.lang = e.target.value; store.set("lang", S.lang); applyText(); renderPlayerCtrl(); syncURL(); render(); };
   let qTimer, mqTimer;
   $("#q").oninput = (e) => { clearTimeout(qTimer); qTimer = setTimeout(() => { S.q = e.target.value; updateSongs(); }, 200); };
   $("#mq").oninput = (e) => { clearTimeout(mqTimer); mqTimer = setTimeout(() => { M.q = e.target.value; renderMembers(); }, 200); };
@@ -576,8 +625,24 @@
     playAt(queue.findIndex((s) => s.id === c.dataset.id));
   });
   $("#playAll").onclick = () => { queue = list.filter((s) => !s.demo); playAt(0); };
-  $("#pNext").onclick = () => playAt(qi + 1);
-  $("#pPrev").onclick = () => playAt(qi - 1);
+  $("#pNext").onclick = () => { const n = nextIndex(1); if (n >= 0) playAt(n); };
+  $("#pPrev").onclick = () => {
+    // 播超過 3 秒按「上一首」→ 從頭播；否則回到上一首
+    if (ytPlayer?.getCurrentTime && ytPlayer.getCurrentTime() > 3) return ytPlayer.seekTo(0);
+    const n = nextIndex(-1); if (n >= 0) playAt(n);
+  };
+  $("#pLoop").onclick = () => {
+    P.loop = { off: "all", all: "one", one: "off" }[P.loop]; store.set("loop", P.loop); renderPlayerCtrl();
+  };
+  $("#pShuf").onclick = () => { P.shuffle = !P.shuffle; store.set("shuffle", P.shuffle ? "1" : "0"); renderPlayerCtrl(); };
+  $("#pMute").onclick = () => {
+    if (P.vol === 0) P.vol = 50;
+    P.muted = !P.muted; store.set("muted", P.muted ? "1" : "0"); applyVolume(); renderPlayerCtrl();
+  };
+  $("#pVol").oninput = (e) => {
+    P.vol = +e.target.value; P.muted = P.vol === 0;
+    store.set("vol", P.vol); store.set("muted", P.muted ? "1" : "0"); applyVolume(); renderPlayerCtrl();
+  };
   $("#pClose").onclick = () => {
     ytPlayer?.stopVideo(); $("#player").hidden = true; qi = -1;
     document.querySelectorAll(".card.playing").forEach((c) => c.classList.remove("playing"));
@@ -597,6 +662,7 @@
     $("#demoBanner").hidden = !songs.some((v) => v.demo);
     $("#q").value = S.q;
     applyText();
+    renderPlayerCtrl();
     route();
   });
 })();

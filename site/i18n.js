@@ -1,6 +1,7 @@
 // 介面文字：繁中 / 日文 / 英文 / 韓文
 window.I18N = {
   "zh-TW": {
+    loopOff: "不循環", loopAll: "全部循環", loopOne: "單曲循環", shuffleOn: "隨機播放：開", shuffleOff: "隨機播放：關", mute: "靜音", unmute: "取消靜音", volume: "音量",
     origArtist: "原唱", allArtists: "所有原唱", origBy: "原唱：{a}",
     aiMore: "更多符合的歌曲（{n} 首）",
     navAI: "AI 找歌",
@@ -37,6 +38,7 @@ window.I18N = {
     notFound: "找不到這位成員",
   },
   ja: {
+    loopOff: "リピートなし", loopAll: "全曲リピート", loopOne: "1曲リピート", shuffleOn: "シャッフル：オン", shuffleOff: "シャッフル：オフ", mute: "ミュート", unmute: "ミュート解除", volume: "音量",
     origArtist: "原曲", allArtists: "すべてのアーティスト", origBy: "原曲：{a}",
     aiMore: "その他の該当曲（{n} 曲）",
     navAI: "AIで探す",
@@ -73,6 +75,7 @@ window.I18N = {
     notFound: "メンバーが見つかりません",
   },
   en: {
+    loopOff: "Repeat off", loopAll: "Repeat all", loopOne: "Repeat one", shuffleOn: "Shuffle: on", shuffleOff: "Shuffle: off", mute: "Mute", unmute: "Unmute", volume: "Volume",
     origArtist: "Original artist", allArtists: "All artists", origBy: "Original: {a}",
     aiMore: "More matching songs ({n})",
     navAI: "AI Finder",
@@ -109,6 +112,7 @@ window.I18N = {
     notFound: "Member not found",
   },
   ko: {
+    loopOff: "반복 안 함", loopAll: "전체 반복", loopOne: "한 곡 반복", shuffleOn: "셔플: 켜짐", shuffleOff: "셔플: 꺼짐", mute: "음소거", unmute: "음소거 해제", volume: "음량",
     origArtist: "원곡", allArtists: "모든 아티스트", origBy: "원곡: {a}",
     aiMore: "더 많은 추천곡 ({n}곡)",
     navAI: "AI 추천",
