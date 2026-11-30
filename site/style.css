@@ -107,7 +107,10 @@ footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px
 .sm .nm { font-size: 13px; max-width: 96px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sm small { color: var(--muted); font-size: 11.5px; }
 .av { display: block; width: 76px; height: 76px; border-radius: 50%; overflow: hidden; background: var(--panel2); box-shadow: 0 0 0 3px var(--c), 0 0 0 6px var(--bg); transition: transform .2s; }
-.av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.av { position: relative; }
+.av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.av .ini { position: absolute; inset: 0; display: grid; place-items: center; font-size: 30px; font-weight: 700; color: #fff; background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 40%, #1b1c34)); }
+.av.big .ini { font-size: 52px; }
 .sm:hover .av, .mcard:hover .av { transform: scale(1.07); }
 
 /* ---------- 成員列表 ---------- */

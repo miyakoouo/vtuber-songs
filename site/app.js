@@ -92,6 +92,11 @@
     const u = channels[id]?.photo || "";
     return u ? u.replace(/=s\d+/, `=s${size}`) : "";
   };
+  const avHTML = (id, size = 176) => {
+    const u = avatar(id, size);
+    const ini = esc([...(chName(id) || "?")][0]);
+    return `<span class="ini">${ini}</span>` + (u ? `<img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">` : "");
+  };
   const colorOf = (id) => extra[id]?.color || orgOf(channels[id]?.org)?.color || "#8f7bff";
   const memberLink = (id) => `#/member/${encodeURIComponent(id)}`;
   const artistName = (s) => (S.lang === "ja" || S.lang === "zh-TW" ? s.a : s.ae || s.a) || "";
@@ -143,7 +148,7 @@
       <div class="body">
         <div class="title" title="${esc(s.t)}">${esc(s.t)}</div>
         <div class="meta">
-          <a class="who" href="${memberLink(s.ch)}">${av ? `<img src="${esc(av)}" alt="" loading="lazy">` : `<i class="dot" style="background:${org?.color}"></i>`}<span>${esc(chName(s.ch))}</span></a>
+          <a class="who" href="${memberLink(s.ch)}">${av ? `<img src="${esc(av)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'dot',style:'background:${org?.color}'}))">` : `<i class="dot" style="background:${org?.color}"></i>`}<span>${esc(chName(s.ch))}</span></a>
           <span>${fmtDate(s.pub)}</span>
         </div>
         <div class="meta"><span>${esc(T("viewsN", { n: fmtNum(s.v) }))}</span>${s.a ? `<a class="orig" href="${artistLink(s.a)}">🎤 ${esc(T("origBy", { a: artistName(s) }))}</a>` : ""}</div>
@@ -242,7 +247,7 @@
     $("#stripAll").href = "#/members" + (S.org !== "all" ? `?org=${S.org}` : "");
     $("#stripRow").innerHTML = ids.map((id) => `
       <a class="sm" href="${memberLink(id)}" style="--c:${colorOf(id)}">
-        <span class="av">${avatar(id) ? `<img src="${esc(avatar(id))}" alt="" loading="lazy">` : ""}</span>
+        <span class="av">${avHTML(id)}</span>
         <span class="nm">${esc(chName(id))}</span>
         <small>${esc(T("songsN", { n: byCh[id].length }))}</small>
       </a>`).join("");
@@ -299,11 +304,11 @@
     const n = byCh[id]?.length || 0;
     const last = byCh[id]?.[0];
     return `<a class="mcard${n ? "" : " dim"}${channels[id].inactive ? " grad" : ""}" href="${memberLink(id)}" style="--c:${colorOf(id)}">
-      <span class="av">${avatar(id) ? `<img src="${esc(avatar(id))}" alt="" loading="lazy">` : ""}</span>
+      <span class="av">${avHTML(id)}</span>
       <span class="nm">${esc(chName(id))}</span>
       ${subName(id) ? `<small class="alt">${esc(subName(id))}</small>` : ""}
       <span class="cnt">${n ? esc(T("songsN", { n })) : esc(T("noSongsYet"))}</span>
-      ${last ? `<span class="last"><img loading="lazy" src="https://i.ytimg.com/vi/${last.id}/mqdefault.jpg" alt=""><span>${esc(last.t)}</span></span>` : ""}
+      ${last ? `<span class="last"><img loading="lazy" src="https://i.ytimg.com/vi/${last.id}/mqdefault.jpg" alt="" onerror="this.style.visibility='hidden'"><span>${esc(last.t)}</span></span>` : ""}
     </a>`;
   }
 
@@ -340,7 +345,7 @@
       <section class="hero" style="--c:${color}">
         <div class="banner2"></div>
         <div class="herobody">
-          <span class="av big">${avatar(id, 400) ? `<img src="${esc(avatar(id, 400))}" alt="">` : ""}</span>
+          <span class="av big">${avHTML(id, 400)}</span>
           <div class="who2">
             <h2>${esc(chName(id))}</h2>
             <p>${[subName(id), orgName(c.org), branchOf(c) !== "official" ? branchOf(c) : "", c.inactive ? T("graduated") : ""].filter(Boolean).map(esc).join(" · ")}</p>

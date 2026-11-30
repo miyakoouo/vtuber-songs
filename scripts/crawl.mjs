@@ -108,6 +108,22 @@ async function refreshChannels() {
   }
 }
 
+// 直接向 YouTube 取得最新頭像（Holodex 的圖片網址可能已經失效，例如畢業成員換了頭像）
+async function refreshAvatars() {
+  const ids = Object.keys(channels);
+  let updated = 0;
+  for (let i = 0; i < ids.length; i += 50) {
+    const r = await yt("channels", { part: "snippet", id: ids.slice(i, i + 50).join(","), maxResults: 50 });
+    for (const c of r.items || []) {
+      const t = c.snippet?.thumbnails || {};
+      const url = (t.high || t.medium || t.default)?.url;
+      if (url && channels[c.id]) { channels[c.id].photo = url; updated++; }
+    }
+  }
+  state.avatarsAt = Date.now();
+  console.log(`🖼️ 更新了 ${updated}/${ids.length} 個頻道的頭像`);
+}
+
 // ---------- 2. 讀頻道上傳清單，挑出候選歌曲 ----------
 const uploadsId = (chId) => "UU" + chId.slice(2);
 
@@ -220,6 +236,7 @@ async function refreshStats() {
 const candidates = new Map();
 try {
   await refreshChannels();
+  if (Date.now() - (state.avatarsAt || 0) > 24 * 3600 * 1000) await refreshAvatars(); // 每天更新一次頭像
   await scanNew(candidates);
   const statsCost = Math.ceil(songs.size / 50) + 10;
   const verifyReserve = () => Math.ceil(candidates.size / 50) + statsCost + 20;
