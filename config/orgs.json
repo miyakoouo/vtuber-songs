@@ -1,5 +1,5 @@
 {
-  "_說明": "要收錄的事務所。holodexNames 是 Holodex 上的事務所名稱（會依序嘗試，抓得到成員的那個就用）。extraHandles 可以加官方頻道或漏掉的頻道（填 YouTube 的 @帳號）。",
+  "_說明": "要收錄的事務所。holodexNames 是 Holodex 上的事務所名稱（會依序嘗試，抓得到成員的那個就用）。extraHandles 可以加官方頻道或漏掉的頻道（填 YouTube 的 @帳號）。 splitFrom/match：從另一間事務所的頻道中，依團體名稱分出來（例如 HOLOSTARS 從 hololive 分出）。",
   "orgs": [
     {
       "key": "vspo",
@@ -60,6 +60,20 @@
         "ja": "ホロライブ",
         "en": "hololive",
         "ko": "홀로라이브"
+      },
+      "extraHandles": []
+    },
+    {
+      "key": "holostars",
+      "holodexNames": [],
+      "splitFrom": "hololive",
+      "match": "HOLOSTARS|ホロスターズ",
+      "color": "#f0a83c",
+      "name": {
+        "zh-TW": "HOLOSTARS",
+        "ja": "ホロスターズ",
+        "en": "HOLOSTARS",
+        "ko": "홀로스타즈"
       },
       "extraHandles": []
     }

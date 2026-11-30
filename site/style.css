@@ -319,3 +319,5 @@ footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px
   .player:not(.collapsed) .pctrl { align-self: start; justify-items: start; }
   .player:not(.collapsed) .pvol { max-width: none; }
 }
+
+.mgroup h4 { font-size: 13px; color: var(--text); opacity: .8; margin: 14px 0 8px; padding-left: 10px; border-left: 3px solid var(--c); }

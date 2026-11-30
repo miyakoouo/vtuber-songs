@@ -1,6 +1,7 @@
 // 介面文字：繁中 / 日文 / 英文 / 韓文
 window.I18N = {
   "zh-TW": {
+    misc: "其他頻道",
     filters: "篩選",
     membersSel: "已選 {n} 位", clear: "清除",
     minimize: "縮小播放器", expand: "展開播放器",
@@ -17,7 +18,7 @@ window.I18N = {
     aiNote: "AI 推薦僅供參考，結果可能不完全準確。",
     moods: { happy: "開心", sad: "悲傷", hype: "亢奮", motivate: "熱血", chill: "放鬆", cute: "可愛", cool: "帥氣", love: "戀愛", emotional: "感人", dark: "黑暗" },
     title: "VTuber 歌曲收集站",
-    subtitle: "hololive・彩虹社・VSPO!・Stellive 的翻唱與原創曲",
+    subtitle: "hololive・HOLOSTARS・彩虹社・VSPO!・Stellive 的翻唱與原創曲",
     navSongs: "歌曲", navMembers: "成員",
     all: "全部", cover: "翻唱", original: "原創曲",
     org: "事務所", type: "類型", member: "成員", allMembers: "所有成員",
@@ -42,6 +43,7 @@ window.I18N = {
     notFound: "找不到這位成員",
   },
   ja: {
+    misc: "その他のチャンネル",
     filters: "絞り込み",
     membersSel: "{n} 人選択中", clear: "クリア",
     minimize: "プレーヤーを小さく", expand: "プレーヤーを広げる",
@@ -58,7 +60,7 @@ window.I18N = {
     aiNote: "AIのおすすめは参考です。正確でない場合があります。",
     moods: { happy: "ハッピー", sad: "切ない", hype: "アゲアゲ", motivate: "熱い", chill: "まったり", cute: "かわいい", cool: "かっこいい", love: "恋愛", emotional: "エモい", dark: "ダーク" },
     title: "VTuber 歌コレクション",
-    subtitle: "ホロライブ・にじさんじ・ぶいすぽっ！・ステライブの歌ってみた＆オリジナル曲",
+    subtitle: "ホロライブ・ホロスターズ・にじさんじ・ぶいすぽっ！・ステライブの歌ってみた＆オリジナル曲",
     navSongs: "楽曲", navMembers: "メンバー",
     all: "すべて", cover: "歌ってみた", original: "オリジナル曲",
     org: "事務所", type: "種類", member: "メンバー", allMembers: "全メンバー",
@@ -83,6 +85,7 @@ window.I18N = {
     notFound: "メンバーが見つかりません",
   },
   en: {
+    misc: "Other channels",
     filters: "Filters",
     membersSel: "{n} selected", clear: "Clear",
     minimize: "Minimize player", expand: "Expand player",
@@ -99,7 +102,7 @@ window.I18N = {
     aiNote: "AI picks are suggestions and may not be perfectly accurate.",
     moods: { happy: "Happy", sad: "Sad", hype: "Hype", motivate: "Motivating", chill: "Chill", cute: "Cute", cool: "Cool", love: "Love", emotional: "Emotional", dark: "Dark" },
     title: "VTuber Song Collection",
-    subtitle: "Covers & original songs from hololive, NIJISANJI, VSPO! and Stellive",
+    subtitle: "Covers & original songs from hololive, HOLOSTARS, NIJISANJI, VSPO! and Stellive",
     navSongs: "Songs", navMembers: "Members",
     all: "All", cover: "Cover", original: "Original",
     org: "Agency", type: "Type", member: "Member", allMembers: "All members",
@@ -124,6 +127,7 @@ window.I18N = {
     notFound: "Member not found",
   },
   ko: {
+    misc: "기타 채널",
     filters: "필터",
     membersSel: "{n}명 선택", clear: "초기화",
     minimize: "플레이어 축소", expand: "플레이어 확대",
@@ -140,7 +144,7 @@ window.I18N = {
     aiNote: "AI 추천은 참고용이며 정확하지 않을 수 있습니다.",
     moods: { happy: "신나는", sad: "슬픈", hype: "텐션 업", motivate: "열정", chill: "잔잔한", cute: "귀여운", cool: "멋있는", love: "사랑", emotional: "감동", dark: "다크" },
     title: "VTuber 노래 모음",
-    subtitle: "홀로라이브・니지산지・VSPO!・스텔라이브의 커버곡과 오리지널곡",
+    subtitle: "홀로라이브・홀로스타즈・니지산지・VSPO!・스텔라이브의 커버곡과 오리지널곡",
     navSongs: "노래", navMembers: "멤버",
     all: "전체", cover: "커버", original: "오리지널",
     org: "소속", type: "종류", member: "멤버", allMembers: "모든 멤버",

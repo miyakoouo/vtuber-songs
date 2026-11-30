@@ -92,7 +92,7 @@ async function refreshChannels() {
         break;
       }
     }
-    if (!found) console.warn(`⚠️ ${org.key}: Holodex 上找不到成員，請檢查 config/orgs.json 的 holodexNames`);
+    if (!found && !org.splitFrom) console.warn(`⚠️ ${org.key}: Holodex 上找不到成員，請檢查 config/orgs.json 的 holodexNames`);
 
     for (const handle of org.extraHandles || []) {
       const r = await yt("channels", { part: "snippet", forHandle: handle });
@@ -104,6 +104,14 @@ async function refreshChannels() {
         };
       else console.warn(`⚠️ 找不到頻道 ${handle}`);
     }
+  }
+  // 依團體名稱把頻道分到另一個事務所（例如 HOLOSTARS 從 hololive 分出來）
+  for (const org of orgsCfg.filter((o) => o.splitFrom && o.match)) {
+    const re = new RegExp(org.match, "i");
+    let n = 0;
+    for (const c of Object.values(next))
+      if (c.org === org.splitFrom && (re.test(c.group) || re.test(c.name))) { c.org = org.key; n++; }
+    console.log(`📋 ${org.key}: 從 ${org.splitFrom} 分出 ${n} 個頻道`);
   }
   if (Object.keys(next).length) {
     channels = next;
@@ -255,6 +263,8 @@ try {
   else { console.error(e); process.exitCode = 1; }
 }
 
+// 歌曲的事務所跟著頻道走（頻道被重新分類時，舊歌也會一起更新）
+for (const s of songs.values()) if (channels[s.ch]?.org) s.org = channels[s.ch].org;
 for (const id of overrides.exclude) songs.delete(id);
 for (const [id, type] of Object.entries(overrides.setType)) if (songs.has(id)) songs.get(id).type = type;
 

@@ -68,19 +68,39 @@
     .replace(/にじさんじ所属|所属|(ホロスターズ|ホロライブ)公式/g, "")
     .replace(/\s+official$/i, "")
     .replace(/\b(hololive|holostars)[-\s]?(EN|ID|JP|DEV_IS|DEV|ReGLOSS)?\b/gi, "")
-    .replace(/\s*(Ch\.|Channel|チャンネル|ちゃんねる)\s*/gi, " ")
+    .replace(/\s*(Ch[.。]|Channel|チャンネル|ちゃんねる)\s*/gi, " ")
+    .replace(/(VTuber\s*)?[/／]\s*(ホロライブ|ホロスターズ)(?:所属)?|(ホロライブ|ホロスターズ)所属/gi, " ")
     .replace(/\s{2,}/g, " ").replace(/^[\s/|｜・-]+|[\s/|｜・-]+$/g, "").trim();
   const ORG_WORDS = /ぶいすぽ|vspo|nijisanji|にじさんじ|니지산지|vta|virtuareal|stellive|스텔라이브|hololive|ホロライブ|holostars|ホロスターズ/i;
   const isOfficial = (c) => /【公式】$|VTuber Group/i.test(c.name) ||
     (/公式|official/i.test(c.name) && ORG_WORDS.test(c.name) && !/\bch\./i.test(c.name));
+  // 分部：優先用 Holodex 的團體（group）欄位，沒有才從頻道名稱判斷
   const branchOf = (c) => {
-    if (isOfficial(c)) return "official";
+    const g = c.group || "";
+    if (isOfficial(c) || g === "Official") return "official";
+    const SUB = /\bsub\b|\bsub\s*ch|\(sub\)|サブ/i; // 副頻道（注意不要誤判「Subaru」）
+    if (g === "Misc" || SUB.test(c.en || "") || SUB.test(c.name)) return "misc";
+    if (/DEV_IS/i.test(g)) return "DEV_IS";
+    if (/English|^EN\b|\bEN\b/i.test(g)) return "EN";
+    if (/Indonesia|\bID\b/.test(g)) return "ID";
+    if (/Korea|\bKR\b/i.test(g)) return "KR";
+    if (/India|\bIN\b/i.test(g)) return "IN";
+    if (/\bCN\b|VirtuaReal|China/i.test(g)) return "CN";
+    if (g) return c.org === "stellive" ? "KR" : "JP";
     if (c.lang === "en" || /\bEN\b/.test(c.name)) return "EN";
-    if (/\bKR\b/.test(c.name) || c.lang === "ko" || /[가-힣]/.test(c.name)) return "KR";
+    if (/\bKR\b/.test(c.name) || c.lang === "ko" || /[\uAC00-\uD7A3]/.test(c.name)) return "KR";
     if (/\bID\b/.test(c.name) || c.lang === "id") return "ID";
     if (/\bIN\b/.test(c.name)) return "IN";
     if (c.lang === "zh") return "CN";
     return c.org === "stellive" ? "KR" : "JP";
+  };
+  // 小組名稱（期數／團體），去掉跟分部重複的字
+  const groupOf = (c) => {
+    const b = branchOf(c);
+    if (b === "official" || b === "misc") return "";
+    return (c.group || "")
+      .replace(/^HOLOSTARS\s*/i, "").replace(/^(Ex[-\s])?(English|Indonesia|DEV_IS|EN|KR|ID|IN|CN)\b\s*/i, (m, ex) => (ex ? "Ex " : ""))
+      .replace(/^-\s*|\s*-$/g, "").replace(/\s*-\s*/g, " ").trim();
   };
   const chName = (id) => {
     const c = channels[id];
@@ -91,7 +111,11 @@
     if (S.lang === "ja") {
       // 名稱裡有日文的部分優先（例如「Pekora Ch. 兎田ぺこら」→「兎田ぺこら」）
       const words = parts.flatMap((p) => (jp.test(p) && /[A-Za-z]/.test(p) ? p.split(/\s+(?=[\u3040-\u30ff\u4e00-\u9fff])/) : [p]));
-      return words.filter((p) => jp.test(p)).pop() || stripTags(c.en) || parts[0] || c.name;
+      let ja = words.filter((p) => jp.test(p)).pop() || stripTags(c.en) || parts[0] || c.name;
+      // 「フブキ 白上フブキ」這種重複的寫法 → 取完整的那個
+      const tk = ja.split(/\s+/);
+      if (tk.length > 1 && tk.some((a) => tk.some((b) => a !== b && b.includes(a)))) ja = tk.sort((a, b) => b.length - a.length)[0];
+      return ja;
     }
     return stripTags(c.en) || parts[1] || parts[0] || c.name;
   };
@@ -310,7 +334,7 @@
   // 首頁上方的成員橫向輪播（依最近發歌排序）
   function renderStrip() {
     const ids = Object.keys(byCh)
-      .filter((id) => channels[id] && !channels[id].inactive && !isOfficial(channels[id]) && (S.org === "all" || channels[id].org === S.org))
+      .filter((id) => channels[id] && !channels[id].inactive && !["official", "misc"].includes(branchOf(channels[id])) && (S.org === "all" || channels[id].org === S.org))
       .sort((a, b) => (byCh[a][0].pub < byCh[b][0].pub ? 1 : -1))
       .slice(0, 40);
     $("#memberStrip").hidden = !ids.length;
@@ -345,7 +369,7 @@
     }[M.sort];
     const ids = memberIds();
     const orgs = meta.orgs.filter((o) => M.org === "all" || o.key === M.org);
-    const branchOrder = ["JP", "EN", "KR", "ID", "IN", "CN", "official"];
+    const branchOrder = ["JP", "DEV_IS", "EN", "ID", "KR", "IN", "CN", "official"];
     let html = "";
     for (const o of orgs) {
       const mine = ids.filter((id) => channels[id].org === o.key);
@@ -356,15 +380,22 @@
         const grads = mine.filter((id) => channels[id].inactive);
         if (grads.length) groups.graduated = grads;
       }
-      const keys = [...branchOrder, "graduated"].filter((k) => groups[k]?.length);
+      const keys = [...branchOrder, "misc", "graduated"].filter((k) => groups[k]?.length);
       if (!keys.length) continue;
       html += `<section class="mgroup" style="--c:${o.color}">
         <h2><i class="dot" style="background:${o.color}"></i>${esc(o.name[S.lang] || o.name.en)}
           <small>${esc(T("membersN", { n: active.length }))}</small></h2>`;
       for (const k of keys) {
-        const label = k === "official" ? T("official") : k === "graduated" ? T("graduated") : k;
+        const label = { official: T("official"), graduated: T("graduated"), misc: T("misc") }[k] || k;
         if (keys.length > 1 || k !== "JP") html += `<h3>${esc(label)}</h3>`;
-        html += `<div class="mgrid">${groups[k].sort(sortFn).map(memberCard).join("")}</div>`;
+        // 分部底下再依期數／團體分小組（名稱自然排序：0th、1st、2nd…）
+        const sub = {};
+        for (const id of groups[k]) (sub[k === "graduated" || M.q ? "" : groupOf(channels[id])] ||= []).push(id);
+        const subKeys = Object.keys(sub).sort((a, b) => (a === "") - (b === "") || a.localeCompare(b, "en", { numeric: true }));
+        for (const sk of subKeys) {
+          if (sk && subKeys.length > 1) html += `<h4>${esc(sk)}</h4>`;
+          html += `<div class="mgrid">${sub[sk].sort(sortFn).map(memberCard).join("")}</div>`;
+        }
       }
       html += `</section>`;
     }
@@ -418,7 +449,7 @@
           <span class="av big">${avHTML(id, 400)}</span>
           <div class="who2">
             <h2>${esc(chName(id))}</h2>
-            <p>${[subName(id), orgName(c.org), branchOf(c) !== "official" ? branchOf(c) : "", c.inactive ? T("graduated") : ""].filter(Boolean).map(esc).join(" · ")}</p>
+            <p>${[subName(id), orgName(c.org), !["official", "misc"].includes(branchOf(c)) ? branchOf(c) : "", groupOf(c), c.inactive ? T("graduated") : ""].filter(Boolean).map(esc).join(" · ")}</p>
             ${facts.length ? `<div class="facts">${facts.map(([k, v]) => `<span>${esc(T(k))} ${esc(v)}</span>`).join("")}</div>` : ""}
             ${bio ? `<p class="bio">${esc(bio)}</p>` : ""}
           </div>
