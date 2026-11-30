@@ -63,8 +63,16 @@
   const orgName = (key) => { const o = orgOf(key); return o ? o.name[S.lang] || o.name.en : key; };
 
   // ---------- 成員資料整理 ----------
-  const stripTags = (s) => String(s || "").replace(/[【〖\[][^】〗\]]*[】〗\]]/g, "").replace(/にじさんじ所属|所属/g, "").trim();
-  const isOfficial = (c) => /公式|official/i.test(c.name);
+  const stripTags = (s) => String(s || "")
+    .replace(/[【〖\[][^】〗\]]*[】〗\]]/g, "")
+    .replace(/にじさんじ所属|所属|(ホロスターズ|ホロライブ)公式/g, "")
+    .replace(/\s+official$/i, "")
+    .replace(/\b(hololive|holostars)[-\s]?(EN|ID|JP|DEV_IS|DEV|ReGLOSS)?\b/gi, "")
+    .replace(/\s*(Ch\.|Channel|チャンネル|ちゃんねる)\s*/gi, " ")
+    .replace(/\s{2,}/g, " ").replace(/^[\s/|｜・-]+|[\s/|｜・-]+$/g, "").trim();
+  const ORG_WORDS = /ぶいすぽ|vspo|nijisanji|にじさんじ|니지산지|vta|virtuareal|stellive|스텔라이브|hololive|ホロライブ|holostars|ホロスターズ/i;
+  const isOfficial = (c) => /【公式】$|VTuber Group/i.test(c.name) ||
+    (/公式|official/i.test(c.name) && ORG_WORDS.test(c.name) && !/\bch\./i.test(c.name));
   const branchOf = (c) => {
     if (isOfficial(c)) return "official";
     if (c.lang === "en" || /\bEN\b/.test(c.name)) return "EN";
@@ -78,13 +86,20 @@
     const c = channels[id];
     if (!c) return "";
     const parts = stripTags(c.name).split(/\s*[/／|｜]\s*/).filter(Boolean);
-    if (S.lang === "ja") return parts[0] || c.name;
+    const jp = /[\u3040-\u30ff\u4e00-\u9fff]/;
+    if (isOfficial(c)) return S.lang === "ja" ? c.name.replace(/【公式】/, "") : c.en || c.name;
+    if (S.lang === "ja") {
+      // 名稱裡有日文的部分優先（例如「Pekora Ch. 兎田ぺこら」→「兎田ぺこら」）
+      const words = parts.flatMap((p) => (jp.test(p) && /[A-Za-z]/.test(p) ? p.split(/\s+(?=[\u3040-\u30ff\u4e00-\u9fff])/) : [p]));
+      return words.filter((p) => jp.test(p)).pop() || stripTags(c.en) || parts[0] || c.name;
+    }
     return stripTags(c.en) || parts[1] || parts[0] || c.name;
   };
   const subName = (id) => {
     const c = channels[id];
     if (!c) return "";
-    const ja = stripTags(c.name).split(/\s*[/／|｜]\s*/)[0];
+    const lang = S.lang;
+    S.lang = "ja"; const ja = chName(id); S.lang = lang;
     const main = chName(id);
     return ja && ja !== main ? ja : "";
   };

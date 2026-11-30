@@ -3,23 +3,64 @@
   "orgs": [
     {
       "key": "vspo",
-      "holodexNames": ["VSpo", "VSPO", "VSPO!"],
+      "holodexNames": [
+        "VSpo",
+        "VSPO",
+        "VSPO!"
+      ],
       "color": "#ff6fae",
-      "name": { "zh-TW": "VSPO!", "ja": "ぶいすぽっ！", "en": "VSPO!", "ko": "VSPO!" },
+      "name": {
+        "zh-TW": "VSPO!",
+        "ja": "ぶいすぽっ！",
+        "en": "VSPO!",
+        "ko": "VSPO!"
+      },
       "extraHandles": []
     },
     {
       "key": "nijisanji",
-      "holodexNames": ["Nijisanji", "NIJISANJI"],
+      "holodexNames": [
+        "Nijisanji",
+        "NIJISANJI"
+      ],
       "color": "#4aa8ff",
-      "name": { "zh-TW": "彩虹社", "ja": "にじさんじ", "en": "NIJISANJI", "ko": "니지산지" },
+      "name": {
+        "zh-TW": "彩虹社",
+        "ja": "にじさんじ",
+        "en": "NIJISANJI",
+        "ko": "니지산지"
+      },
       "extraHandles": []
     },
     {
       "key": "stellive",
-      "holodexNames": ["Stellive", "StelLive", "stellive"],
+      "holodexNames": [
+        "Stellive",
+        "StelLive",
+        "stellive"
+      ],
       "color": "#a67cff",
-      "name": { "zh-TW": "Stellive", "ja": "ステライブ", "en": "Stellive", "ko": "스텔라이브" },
+      "name": {
+        "zh-TW": "Stellive",
+        "ja": "ステライブ",
+        "en": "Stellive",
+        "ko": "스텔라이브"
+      },
+      "extraHandles": []
+    },
+    {
+      "key": "hololive",
+      "holodexNames": [
+        "Hololive",
+        "hololive"
+      ],
+      "color": "#36d1dc",
+      "name": {
+        "zh-TW": "hololive",
+        "ja": "ホロライブ",
+        "en": "hololive",
+        "ko": "홀로라이브"
+      },
       "extraHandles": []
     }
   ]
