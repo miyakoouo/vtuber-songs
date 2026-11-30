@@ -7,8 +7,11 @@
     set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
   };
 
-  let songs = [], channels = {}, meta = { orgs: [] };
-  let list = [], shown = PAGE, queue = [], qi = -1, ytPlayer = null, ytReady = null;
+  let songs = [], channels = {}, meta = { orgs: [] }, extra = {};
+  let byCh = {};              // 頻道 ID → 這位成員的歌
+  let list = [], shown = PAGE;
+  let queue = [], qi = -1, ytPlayer = null, ytReady = null;
+  let view = "songs", memberId = "";
 
   // ---------- 狀態（同步到網址，方便分享） ----------
   const params = new URLSearchParams(location.search);
@@ -29,80 +32,153 @@
     mood: params.get("mood") || "",
     q: params.get("q") || "",
   };
+  const M = { q: "", org: "all", sort: "songs", grad: false, type: "all" };
   const syncURL = () => {
     const p = new URLSearchParams();
     const defs = { org: "all", type: "all", member: "", sort: "newest", period: "any", mood: "", q: "" };
     for (const [k, d] of Object.entries(defs)) if (S[k] !== d) p.set(k, S[k]);
     p.set("lang", S.lang);
-    history.replaceState(null, "", "?" + p.toString());
+    history.replaceState(null, "", "?" + p.toString() + location.hash);
   };
 
-  // ---------- 文字 ----------
+  // ---------- 文字與格式 ----------
   const T = (k, vars = {}) =>
     (I18N[S.lang][k] ?? I18N.en[k] ?? k).replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? "");
   const locale = () => ({ "zh-TW": "zh-TW", ja: "ja-JP", en: "en-US", ko: "ko-KR" })[S.lang];
   const fmtNum = (n) => new Intl.NumberFormat(locale(), { notation: "compact" }).format(n);
   const fmtDate = (d) => new Date(d).toLocaleDateString(locale(), { year: "numeric", month: "short", day: "numeric" });
   const fmtDur = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const fmtAgo = (d) => {
+    const days = Math.round((new Date(d) - Date.now()) / 864e5);
+    const rtf = new Intl.RelativeTimeFormat(locale(), { numeric: "auto" });
+    if (Math.abs(days) < 31) return rtf.format(days, "day");
+    if (Math.abs(days) < 365) return rtf.format(Math.round(days / 30), "month");
+    return rtf.format(Math.round(days / 365), "year");
+  };
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const orgOf = (key) => meta.orgs.find((o) => o.key === key);
+  const orgName = (key) => { const o = orgOf(key); return o ? o.name[S.lang] || o.name.en : key; };
+
+  // ---------- 成員資料整理 ----------
+  const stripTags = (s) => String(s || "").replace(/[【〖\[][^】〗\]]*[】〗\]]/g, "").replace(/にじさんじ所属|所属/g, "").trim();
+  const isOfficial = (c) => /公式|official/i.test(c.name);
+  const branchOf = (c) => {
+    if (isOfficial(c)) return "official";
+    if (c.lang === "en" || /\bEN\b/.test(c.name)) return "EN";
+    if (/\bKR\b/.test(c.name) || c.lang === "ko" || /[가-힣]/.test(c.name)) return "KR";
+    if (/\bID\b/.test(c.name) || c.lang === "id") return "ID";
+    if (/\bIN\b/.test(c.name)) return "IN";
+    if (c.lang === "zh") return "CN";
+    return c.org === "stellive" ? "KR" : "JP";
+  };
   const chName = (id) => {
     const c = channels[id];
     if (!c) return "";
-    return S.lang === "ja" ? c.name : c.en || c.name;
+    const parts = stripTags(c.name).split(/\s*[/／|｜]\s*/).filter(Boolean);
+    if (S.lang === "ja") return parts[0] || c.name;
+    return stripTags(c.en) || parts[1] || parts[0] || c.name;
   };
-  const orgOf = (key) => meta.orgs.find((o) => o.key === key);
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const subName = (id) => {
+    const c = channels[id];
+    if (!c) return "";
+    const ja = stripTags(c.name).split(/\s*[/／|｜]\s*/)[0];
+    const main = chName(id);
+    return ja && ja !== main ? ja : "";
+  };
+  const avatar = (id, size = 176) => {
+    const u = channels[id]?.photo || "";
+    return u ? u.replace(/=s\d+/, `=s${size}`) : "";
+  };
+  const colorOf = (id) => extra[id]?.color || orgOf(channels[id]?.org)?.color || "#8f7bff";
+  const memberLink = (id) => `#/member/${encodeURIComponent(id)}`;
 
+  function buildIndex() {
+    byCh = {};
+    for (const s of songs) (byCh[s.ch] ||= []).push(s);
+    for (const arr of Object.values(byCh)) arr.sort((a, b) => (a.pub < b.pub ? 1 : -1));
+  }
+
+  // ---------- 共用 UI ----------
   function applyText() {
     document.documentElement.lang = S.lang;
     document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = T(el.dataset.i18n)));
     document.title = T("title");
     $("#q").placeholder = T("search");
+    $("#mq").placeholder = T("searchMembers");
     $("#lang").value = S.lang;
     fillSelect($("#sort"), [["newest", T("newest")], ["oldest", T("oldest")], ["views", T("views")]], S.sort);
     fillSelect($("#period"), [["any", T("any")], ["d7", T("d7")], ["d30", T("d30")], ["y1", T("y1")]], S.period);
+    fillSelect($("#mSort"), [["songs", T("sortBySongs")], ["latest", T("sortByLatest")], ["name", T("sortByName")]], M.sort);
     if (meta.updatedAt) $("#updated").textContent = T("updated", { t: new Date(meta.updatedAt).toLocaleString(locale()) });
   }
-
   function fillSelect(sel, opts, val) {
     sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
     sel.value = val;
   }
-
   function chips(el, opts, val, onPick) {
     el.innerHTML = opts
       .map(([v, l, color]) =>
         `<button class="chip" data-v="${esc(v)}" aria-pressed="${v === val}">${color ? `<i class="dot" style="background:${color}"></i>` : ""}${esc(l)}</button>`)
       .join("");
-    el.onclick = (e) => {
-      const b = e.target.closest(".chip");
-      if (b) onPick(b.dataset.v);
-    };
+    el.onclick = (e) => { const b = e.target.closest(".chip"); if (b) onPick(b.dataset.v); };
+  }
+  const orgChipOpts = () => [["all", T("all")], ...meta.orgs.map((o) => [o.key, o.name[S.lang] || o.name.en, o.color])];
+
+  function card(s) {
+    const org = orgOf(s.org);
+    const thumb = s.demo
+      ? `<div class="ph">♪</div>`
+      : `<img loading="lazy" src="https://i.ytimg.com/vi/${s.id}/mqdefault.jpg" alt="">`;
+    const av = avatar(s.ch, 48);
+    return `<article class="card${queue[qi]?.id === s.id ? " playing" : ""}" data-id="${esc(s.id)}" style="--org:${org?.color || "#777"}">
+      <div class="thumb">${thumb}
+        <span class="badge ${s.type}">${esc(T(s.type))}</span>
+        <span class="dur">${fmtDur(s.dur)}</span>
+      </div>
+      <div class="body">
+        <div class="title" title="${esc(s.t)}">${esc(s.t)}</div>
+        <div class="meta">
+          <a class="who" href="${memberLink(s.ch)}">${av ? `<img src="${esc(av)}" alt="" loading="lazy">` : `<i class="dot" style="background:${org?.color}"></i>`}<span>${esc(chName(s.ch))}</span></a>
+          <span>${fmtDate(s.pub)}</span>
+        </div>
+        <div class="meta"><span>${esc(T("viewsN", { n: fmtNum(s.v) }))}</span></div>
+        ${(s.mood || []).length ? `<div class="tags">${s.mood.map((m) => `<span class="tag">${esc(m)}</span>`).join("")}</div>` : ""}
+      </div>
+    </article>`;
+  }
+  const ytListURL = (arr) => {
+    const real = arr.filter((s) => !s.demo).slice(0, 50);
+    return real.length ? "https://www.youtube.com/watch_videos?video_ids=" + real.map((s) => s.id).join(",") : "";
+  };
+  function bindCards(container, getList) {
+    container.addEventListener("click", (e) => {
+      if (e.target.closest("a")) return;                     // 點成員名字 → 跳成員頁
+      const c = e.target.closest(".card");
+      if (!c) return;
+      const arr = getList();
+      const item = arr.find((s) => s.id === c.dataset.id);
+      if (item?.demo) return $("#demoBanner").animate([{ transform: "translateX(-6px)" }, { transform: "translateX(6px)" }, { transform: "none" }], 250);
+      queue = arr.filter((s) => !s.demo);
+      playAt(queue.findIndex((s) => s.id === c.dataset.id));
+    });
   }
 
-  function renderControls() {
-    chips($("#orgChips"),
-      [["all", T("all")], ...meta.orgs.map((o) => [o.key, o.name[S.lang] || o.name.en, o.color])],
-      S.org, (v) => { S.org = v; S.member = ""; update(); });
-    chips($("#typeChips"),
-      [["all", T("all")], ["cover", T("cover")], ["original", T("original")]],
-      S.type, (v) => { S.type = v; update(); });
-
-    // 成員選單：只列出目前事務所、而且有歌的成員
+  // ---------- 歌曲頁 ----------
+  function renderSongControls() {
+    chips($("#orgChips"), orgChipOpts(), S.org, (v) => { S.org = v; S.member = ""; updateSongs(); });
+    chips($("#typeChips"), [["all", T("all")], ["cover", T("cover")], ["original", T("original")]],
+      S.type, (v) => { S.type = v; updateSongs(); });
     const counts = {};
     for (const s of songs) if (S.org === "all" || s.org === S.org) counts[s.ch] = (counts[s.ch] || 0) + 1;
     const members = Object.keys(counts)
       .map((id) => [id, `${chName(id) || id} (${counts[id]})`])
       .sort((a, b) => a[1].localeCompare(b[1], locale()));
     fillSelect($("#member"), [["", T("allMembers")], ...members], S.member);
-
     const moods = [...new Set(songs.flatMap((s) => s.mood || []))];
     $("#moodRow").hidden = !moods.length;
-    if (moods.length)
-      chips($("#moodChips"), [["", T("all")], ...moods.map((m) => [m, m])], S.mood, (v) => { S.mood = v; update(); });
+    if (moods.length) chips($("#moodChips"), [["", T("all")], ...moods.map((m) => [m, m])], S.mood, (v) => { S.mood = v; updateSongs(); });
   }
-
-  // ---------- 篩選 ----------
-  function filter() {
+  function filterSongs() {
     const q = S.q.trim().toLowerCase();
     const days = { d7: 7, d30: 30, y1: 365 }[S.period];
     const since = days ? Date.now() - days * 864e5 : 0;
@@ -114,64 +190,186 @@
       (!since || new Date(s.pub).getTime() >= since) &&
       (!q || s.t.toLowerCase().includes(q) || chName(s.ch).toLowerCase().includes(q) ||
         (channels[s.ch]?.name || "").toLowerCase().includes(q)));
-    const by = {
-      newest: (a, b) => (a.pub < b.pub ? 1 : -1),
-      oldest: (a, b) => (a.pub > b.pub ? 1 : -1),
-      views: (a, b) => b.v - a.v,
-    }[S.sort];
-    list.sort(by);
+    list.sort(sorter(S.sort));
   }
-
-  // ---------- 卡片 ----------
-  function card(s) {
-    const org = orgOf(s.org);
-    const ch = channels[s.ch] || {};
-    const thumb = s.demo
-      ? `<div class="ph">♪</div>`
-      : `<img loading="lazy" src="https://i.ytimg.com/vi/${s.id}/mqdefault.jpg" alt="">`;
-    return `<article class="card${queue[qi]?.id === s.id ? " playing" : ""}" data-id="${esc(s.id)}" style="--org:${org?.color || "#777"}">
-      <div class="thumb">${thumb}
-        <span class="badge ${s.type}">${esc(T(s.type))}</span>
-        <span class="dur">${fmtDur(s.dur)}</span>
-      </div>
-      <div class="body">
-        <div class="title" title="${esc(s.t)}">${esc(s.t)}</div>
-        <div class="meta">
-          <span class="who">${ch.photo ? `<img src="${esc(ch.photo)}" alt="" loading="lazy">` : `<i class="dot" style="background:${org?.color}"></i>`}<span>${esc(chName(s.ch))}</span></span>
-          <span>${fmtDate(s.pub)}</span>
-        </div>
-        <div class="meta"><span>${esc(T("viewsN", { n: fmtNum(s.v) }))}</span></div>
-        ${(s.mood || []).length ? `<div class="tags">${s.mood.map((m) => `<span class="tag">${esc(m)}</span>`).join("")}</div>` : ""}
-      </div>
-    </article>`;
-  }
-
-  function renderGrid() {
+  const sorter = (k) => ({
+    newest: (a, b) => (a.pub < b.pub ? 1 : -1),
+    oldest: (a, b) => (a.pub > b.pub ? 1 : -1),
+    views: (a, b) => b.v - a.v,
+  })[k];
+  function renderSongGrid() {
     $("#grid").innerHTML = list.slice(0, shown).map(card).join("");
     $("#count").textContent = T("results", { n: list.length.toLocaleString(locale()) });
     $("#empty").hidden = list.length > 0;
     $("#loadMore").hidden = shown >= list.length;
-    const real = list.filter((s) => !s.demo).slice(0, 50);
-    const yt = $("#openYT");
-    if (real.length) {
-      yt.href = "https://www.youtube.com/watch_videos?video_ids=" + real.map((s) => s.id).join(",");
-      yt.removeAttribute("aria-disabled");
-    } else {
-      yt.removeAttribute("href");
-      yt.setAttribute("aria-disabled", "true");
-    }
-    $("#playAll").disabled = !real.length;
+    setYT($("#openYT"), list);
+    $("#playAll").disabled = !list.some((s) => !s.demo);
   }
-
-  function update(resetPage = true) {
+  function setYT(a, arr) {
+    const url = ytListURL(arr);
+    if (url) { a.href = url; a.removeAttribute("aria-disabled"); }
+    else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); }
+  }
+  function updateSongs(resetPage = true) {
     if (resetPage) shown = PAGE;
     syncURL();
-    renderControls();
-    filter();
-    renderGrid();
+    renderSongControls();
+    renderStrip();
+    filterSongs();
+    renderSongGrid();
   }
 
-  // ---------- 播放器（YouTube IFrame API，播完自動下一首） ----------
+  // 首頁上方的成員橫向輪播（依最近發歌排序）
+  function renderStrip() {
+    const ids = Object.keys(byCh)
+      .filter((id) => channels[id] && !channels[id].inactive && !isOfficial(channels[id]) && (S.org === "all" || channels[id].org === S.org))
+      .sort((a, b) => (byCh[a][0].pub < byCh[b][0].pub ? 1 : -1))
+      .slice(0, 40);
+    $("#memberStrip").hidden = !ids.length;
+    $("#stripAll").href = "#/members" + (S.org !== "all" ? `?org=${S.org}` : "");
+    $("#stripRow").innerHTML = ids.map((id) => `
+      <a class="sm" href="${memberLink(id)}" style="--c:${colorOf(id)}">
+        <span class="av">${avatar(id) ? `<img src="${esc(avatar(id))}" alt="" loading="lazy">` : ""}</span>
+        <span class="nm">${esc(chName(id))}</span>
+        <small>${esc(T("songsN", { n: byCh[id].length }))}</small>
+      </a>`).join("");
+  }
+
+  // ---------- 成員列表頁 ----------
+  function memberIds() {
+    const q = M.q.trim().toLowerCase();
+    return Object.keys(channels).filter((id) => {
+      const c = channels[id];
+      if (M.org !== "all" && c.org !== M.org) return false;
+      if (q && !(c.name.toLowerCase().includes(q) || (c.en || "").toLowerCase().includes(q))) return false;
+      return true;
+    });
+  }
+  function renderMembers() {
+    chips($("#mOrgChips"), orgChipOpts(), M.org, (v) => { M.org = v; renderMembers(); });
+    $("#mGrad").checked = M.grad;
+    const cnt = (id) => byCh[id]?.length || 0;
+    const latest = (id) => byCh[id]?.[0]?.pub || "";
+    const sortFn = {
+      songs: (a, b) => cnt(b) - cnt(a) || chName(a).localeCompare(chName(b), locale()),
+      latest: (a, b) => (latest(a) < latest(b) ? 1 : -1),
+      name: (a, b) => chName(a).localeCompare(chName(b), locale()),
+    }[M.sort];
+    const ids = memberIds();
+    const orgs = meta.orgs.filter((o) => M.org === "all" || o.key === M.org);
+    const branchOrder = ["JP", "EN", "KR", "ID", "IN", "CN", "official"];
+    let html = "";
+    for (const o of orgs) {
+      const mine = ids.filter((id) => channels[id].org === o.key);
+      const active = mine.filter((id) => !channels[id].inactive);
+      const groups = {};
+      for (const id of active) (groups[branchOf(channels[id])] ||= []).push(id);
+      if (M.grad) {
+        const grads = mine.filter((id) => channels[id].inactive);
+        if (grads.length) groups.graduated = grads;
+      }
+      const keys = [...branchOrder, "graduated"].filter((k) => groups[k]?.length);
+      if (!keys.length) continue;
+      html += `<section class="mgroup" style="--c:${o.color}">
+        <h2><i class="dot" style="background:${o.color}"></i>${esc(o.name[S.lang] || o.name.en)}
+          <small>${esc(T("membersN", { n: active.length }))}</small></h2>`;
+      for (const k of keys) {
+        const label = k === "official" ? T("official") : k === "graduated" ? T("graduated") : k;
+        if (keys.length > 1 || k !== "JP") html += `<h3>${esc(label)}</h3>`;
+        html += `<div class="mgrid">${groups[k].sort(sortFn).map(memberCard).join("")}</div>`;
+      }
+      html += `</section>`;
+    }
+    $("#memberGroups").innerHTML = html || `<p class="empty">${esc(T("noResults"))}</p>`;
+  }
+  function memberCard(id) {
+    const n = byCh[id]?.length || 0;
+    const last = byCh[id]?.[0];
+    return `<a class="mcard${n ? "" : " dim"}${channels[id].inactive ? " grad" : ""}" href="${memberLink(id)}" style="--c:${colorOf(id)}">
+      <span class="av">${avatar(id) ? `<img src="${esc(avatar(id))}" alt="" loading="lazy">` : ""}</span>
+      <span class="nm">${esc(chName(id))}</span>
+      ${subName(id) ? `<small class="alt">${esc(subName(id))}</small>` : ""}
+      <span class="cnt">${n ? esc(T("songsN", { n })) : esc(T("noSongsYet"))}</span>
+      ${last ? `<span class="last"><img loading="lazy" src="https://i.ytimg.com/vi/${last.id}/mqdefault.jpg" alt=""><span>${esc(last.t)}</span></span>` : ""}
+    </a>`;
+  }
+
+  // ---------- 單一成員頁 ----------
+  let memberSongs = [];
+  function renderMember() {
+    const id = memberId;
+    const c = channels[id];
+    const el = $("#viewMember");
+    if (!c) { el.innerHTML = `<p class="empty">${esc(T("notFound"))}</p><p class="empty"><a href="#/members">${esc(T("back"))}</a></p>`; return; }
+    const x = extra[id] || {};
+    const all = byCh[id] || [];
+    const color = colorOf(id);
+    const covers = all.filter((s) => s.type === "cover").length;
+    const views = all.reduce((a, s) => a + s.v, 0);
+    const top = [...all].sort((a, b) => b.v - a.v).slice(0, 3);
+    memberSongs = all.filter((s) => M.type === "all" || s.type === M.type);
+
+    const moodCount = {};
+    for (const s of all) for (const m of s.mood || []) moodCount[m] = (moodCount[m] || 0) + 1;
+    const moods = Object.entries(moodCount).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const moodMax = moods[0]?.[1] || 1;
+
+    const facts = [["birthday", x.birthday], ["height", x.height], ["debut", x.debut]].filter(([, v]) => v);
+    const bio = x.bio?.[S.lang] || x.bio?.en || "";
+    const links = [
+      `<a class="btn" target="_blank" rel="noopener" href="https://www.youtube.com/channel/${esc(id)}">▶ ${esc(T("youtube"))}</a>`,
+      x.x || c.twitter ? `<a class="btn" target="_blank" rel="noopener" href="https://x.com/${esc(x.x || c.twitter)}">𝕏</a>` : "",
+      x.official ? `<a class="btn" target="_blank" rel="noopener" href="${esc(x.official)}">${esc(T("officialPage"))} ↗</a>` : "",
+    ].join("");
+
+    el.innerHTML = `
+      <div class="mback"><a href="#/members">${esc(T("back"))}</a></div>
+      <section class="hero" style="--c:${color}">
+        <div class="banner2"></div>
+        <div class="herobody">
+          <span class="av big">${avatar(id, 400) ? `<img src="${esc(avatar(id, 400))}" alt="">` : ""}</span>
+          <div class="who2">
+            <h2>${esc(chName(id))}</h2>
+            <p>${[subName(id), orgName(c.org), branchOf(c) !== "official" ? branchOf(c) : "", c.inactive ? T("graduated") : ""].filter(Boolean).map(esc).join(" · ")}</p>
+            ${facts.length ? `<div class="facts">${facts.map(([k, v]) => `<span>${esc(T(k))} ${esc(v)}</span>`).join("")}</div>` : ""}
+            ${bio ? `<p class="bio">${esc(bio)}</p>` : ""}
+          </div>
+          <div class="links">${links}</div>
+        </div>
+      </section>
+
+      <section class="stats">
+        <div><small>${esc(T("statSongs"))}</small><b>${all.length}</b></div>
+        <div><small>${esc(T("statRatio"))}</small><b>${covers} / ${all.length - covers}</b></div>
+        <div><small>${esc(T("statViews"))}</small><b>${fmtNum(views)}</b></div>
+        <div><small>${esc(T("statLatest"))}</small><b>${all[0] ? esc(fmtAgo(all[0].pub)) : "—"}</b></div>
+      </section>
+
+      ${top.length ? `<section class="panel2"><h3>${esc(T("topSongs"))}</h3><div class="grid top3" id="topGrid">${top.map(card).join("")}</div></section>` : ""}
+
+      ${moods.length ? `<section class="panel2"><h3>${esc(T("moodDist"))}</h3><div class="bars">${moods.map(([m, n]) =>
+        `<div class="barrow"><span>${esc(m)}</span><div class="bar"><i style="width:${Math.round((n / moodMax) * 100)}%;background:${color}"></i></div><small>${n}</small></div>`).join("")}</div></section>` : ""}
+
+      <section class="panel2">
+        <div class="striphead">
+          <h3>${esc(T("allSongs"))}</h3>
+          <div class="btns">
+            <div class="chips" id="mTypeChips"></div>
+            <button class="btn primary" id="mPlayAll">${esc(T("playAll"))}</button>
+            <a class="btn" id="mOpenYT" target="_blank" rel="noopener">${esc(T("openYT"))}</a>
+          </div>
+        </div>
+        <div class="grid" id="mGrid">${memberSongs.map(card).join("")}</div>
+        ${all.length ? "" : `<p class="empty">${esc(T("noSongsYet"))}</p>`}
+      </section>`;
+
+    chips($("#mTypeChips"), [["all", T("all")], ["cover", T("cover")], ["original", T("original")]], M.type, (v) => { M.type = v; renderMember(); });
+    setYT($("#mOpenYT"), memberSongs);
+    $("#mPlayAll").onclick = () => { queue = memberSongs.filter((s) => !s.demo); playAt(0); };
+    document.title = `${chName(id)} | ${T("title")}`;
+  }
+
+  // ---------- 播放器（播完自動下一首） ----------
   function loadYT() {
     if (ytReady) return ytReady;
     ytReady = new Promise((resolve) => {
@@ -182,7 +380,6 @@
     });
     return ytReady;
   }
-
   async function playAt(i) {
     if (i < 0 || i >= queue.length) return;
     qi = i;
@@ -190,8 +387,9 @@
     $("#player").hidden = false;
     $("#pTitle").textContent = s.t;
     $("#pMember").textContent = chName(s.ch);
+    $("#pMember").href = memberLink(s.ch);
     document.querySelectorAll(".card.playing").forEach((c) => c.classList.remove("playing"));
-    document.querySelector(`.card[data-id="${CSS.escape(s.id)}"]`)?.classList.add("playing");
+    document.querySelectorAll(`.card[data-id="${CSS.escape(s.id)}"]`).forEach((c) => c.classList.add("playing"));
     await loadYT();
     if (!ytPlayer) {
       ytPlayer = new YT.Player("yt", {
@@ -200,46 +398,80 @@
         playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
         events: {
           onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED) playAt(qi + 1); },
-          onError: () => setTimeout(() => playAt(qi + 1), 800), // 不能嵌入的影片就跳過
+          onError: () => setTimeout(() => playAt(qi + 1), 800),
         },
       });
     } else ytPlayer.loadVideoById(s.id);
   }
 
+  // ---------- 路由（#/、#/members、#/member/頻道ID） ----------
+  function route() {
+    const h = location.hash.replace(/^#/, "") || "/";
+    const [path, qs] = h.split("?");
+    if (path.startsWith("/member/")) { view = "member"; memberId = decodeURIComponent(path.slice(8)); M.type = "all"; }
+    else if (path.startsWith("/members")) {
+      view = "members";
+      const o = new URLSearchParams(qs || "").get("org");
+      if (o) M.org = o;
+    } else view = "songs";
+    $("#viewSongs").hidden = view !== "songs";
+    $("#viewMembers").hidden = view !== "members";
+    $("#viewMember").hidden = view !== "member";
+    document.querySelectorAll("[data-nav]").forEach((a) =>
+      a.classList.toggle("on", a.dataset.nav === (view === "songs" ? "songs" : "members")));
+    render();
+    window.scrollTo(0, 0);
+  }
+  function render() {
+    document.title = T("title");
+    if (view === "songs") updateSongs(false);
+    else if (view === "members") renderMembers();
+    else renderMember();
+  }
+
   // ---------- 事件 ----------
-  $("#lang").onchange = (e) => { S.lang = e.target.value; store.set("lang", S.lang); applyText(); update(false); };
-  let qTimer;
-  $("#q").oninput = (e) => { clearTimeout(qTimer); qTimer = setTimeout(() => { S.q = e.target.value; update(); }, 200); };
-  $("#member").onchange = (e) => { S.member = e.target.value; update(); };
-  $("#sort").onchange = (e) => { S.sort = e.target.value; update(); };
-  $("#period").onchange = (e) => { S.period = e.target.value; update(); };
-  $("#loadMore").onclick = () => { shown += PAGE; renderGrid(); };
-  $("#grid").onclick = (e) => {
+  $("#lang").onchange = (e) => { S.lang = e.target.value; store.set("lang", S.lang); applyText(); syncURL(); render(); };
+  let qTimer, mqTimer;
+  $("#q").oninput = (e) => { clearTimeout(qTimer); qTimer = setTimeout(() => { S.q = e.target.value; updateSongs(); }, 200); };
+  $("#mq").oninput = (e) => { clearTimeout(mqTimer); mqTimer = setTimeout(() => { M.q = e.target.value; renderMembers(); }, 200); };
+  $("#mSort").onchange = (e) => { M.sort = e.target.value; renderMembers(); };
+  $("#mGrad").onchange = (e) => { M.grad = e.target.checked; renderMembers(); };
+  $("#member").onchange = (e) => { S.member = e.target.value; updateSongs(); };
+  $("#sort").onchange = (e) => { S.sort = e.target.value; updateSongs(); };
+  $("#period").onchange = (e) => { S.period = e.target.value; updateSongs(); };
+  $("#loadMore").onclick = () => { shown += PAGE; renderSongGrid(); };
+  $("#stripPrev").onclick = () => $("#stripRow").scrollBy({ left: -$("#stripRow").clientWidth * 0.8, behavior: "smooth" });
+  $("#stripNext").onclick = () => $("#stripRow").scrollBy({ left: $("#stripRow").clientWidth * 0.8, behavior: "smooth" });
+  bindCards($("#grid"), () => list);
+  $("#viewMember").addEventListener("click", (e) => {
+    const inTop = e.target.closest("#topGrid");
+    if (!e.target.closest(".card") || e.target.closest("a")) return;
     const c = e.target.closest(".card");
-    if (!c) return;
-    const idx = list.findIndex((s) => s.id === c.dataset.id);
-    if (list[idx]?.demo) return $("#demoBanner").animate([{ transform: "translateX(-6px)" }, { transform: "translateX(6px)" }, { transform: "none" }], 250);
-    queue = list.filter((s) => !s.demo);
+    queue = (inTop ? [...(byCh[memberId] || [])].sort((a, b) => b.v - a.v) : memberSongs).filter((s) => !s.demo);
     playAt(queue.findIndex((s) => s.id === c.dataset.id));
-  };
+  });
   $("#playAll").onclick = () => { queue = list.filter((s) => !s.demo); playAt(0); };
   $("#pNext").onclick = () => playAt(qi + 1);
   $("#pPrev").onclick = () => playAt(qi - 1);
-  $("#pClose").onclick = () => { ytPlayer?.stopVideo(); $("#player").hidden = true; qi = -1; renderGrid(); };
+  $("#pClose").onclick = () => {
+    ytPlayer?.stopVideo(); $("#player").hidden = true; qi = -1;
+    document.querySelectorAll(".card.playing").forEach((c) => c.classList.remove("playing"));
+  };
+  window.addEventListener("hashchange", route);
 
   // ---------- 載入資料 ----------
+  const getJSON = (u, fb) => fetch(u).then((r) => (r.ok ? r.json() : fb)).catch(() => fb);
   Promise.all([
-    fetch("data/songs.json").then((r) => r.json()),
-    fetch("data/channels.json").then((r) => r.json()),
-    fetch("data/meta.json").then((r) => r.json()),
-  ]).then(([s, c, m]) => {
-    songs = s; channels = c; meta = m;
-    $("#demoBanner").hidden = !songs.some((x) => x.demo);
+    getJSON("data/songs.json", []),
+    getJSON("data/channels.json", {}),
+    getJSON("data/meta.json", { orgs: [] }),
+    getJSON("data/members.json", {}),
+  ]).then(([s, c, m, x]) => {
+    songs = s; channels = c; meta = m; extra = x || {};
+    buildIndex();
+    $("#demoBanner").hidden = !songs.some((v) => v.demo);
     $("#q").value = S.q;
     applyText();
-    update(false);
-  }).catch((e) => {
-    console.error(e);
-    $("#empty").hidden = false;
+    route();
   });
 })();

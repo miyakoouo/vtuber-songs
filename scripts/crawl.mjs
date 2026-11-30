@@ -76,6 +76,9 @@ async function refreshChannels() {
             sub: c.suborg ? c.suborg.replace(/^[a-z]\s/, "") : "",
             photo: c.photo || "",
             inactive: !!c.inactive,
+            twitter: c.twitter || "",
+            lang: c.lang || "",
+            group: c.group || "",
           };
         }
         found += list.length;

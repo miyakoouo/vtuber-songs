@@ -1,0 +1,12 @@
+{
+  "_說明": "成員的手動補充資料（全部都是選填）。key 是 YouTube 頻道 ID（成員頁網址 #/member/ 後面那串）。color：代表色；x：X 帳號（不含 @）；official：官方介紹頁網址；birthday：生日（例如 6/12）；height：身高；debut：出道日（例如 2023-01-07）；bio：一句話介紹（請自己寫，不要複製官網文字）。",
+  "_範例_請把底線開頭的這段刪掉或保留都可以": {
+    "color": "#ff6fae",
+    "x": "example",
+    "official": "https://example.com/member",
+    "birthday": "6/12",
+    "height": "155cm",
+    "debut": "2023-01-07",
+    "bio": { "zh-TW": "一句話介紹", "ja": "", "en": "", "ko": "" }
+  }
+}

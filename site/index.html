@@ -10,53 +10,92 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand">
+    <a class="brand" href="#/">
       <div class="logo" aria-hidden="true">♪</div>
       <div>
         <h1 data-i18n="title"></h1>
         <p class="sub" data-i18n="subtitle"></p>
       </div>
+    </a>
+    <div class="topright">
+      <nav class="nav">
+        <a href="#/" data-nav="songs" data-i18n="navSongs"></a>
+        <a href="#/members" data-nav="members" data-i18n="navMembers"></a>
+      </nav>
+      <select id="lang" aria-label="Language">
+        <option value="zh-TW">繁體中文</option>
+        <option value="ja">日本語</option>
+        <option value="en">English</option>
+        <option value="ko">한국어</option>
+      </select>
     </div>
-    <select id="lang" aria-label="Language">
-      <option value="zh-TW">繁體中文</option>
-      <option value="ja">日本語</option>
-      <option value="en">English</option>
-      <option value="ko">한국어</option>
-    </select>
   </header>
 
   <div id="demoBanner" class="banner" hidden data-i18n="demo"></div>
 
-  <section class="controls">
-    <input id="q" type="search" autocomplete="off" />
-    <div class="row">
-      <div class="chips" id="orgChips" role="group"></div>
-      <div class="chips" id="typeChips" role="group"></div>
-    </div>
-    <div class="row selects">
-      <label><span data-i18n="member"></span><select id="member"></select></label>
-      <label><span data-i18n="sort"></span><select id="sort"></select></label>
-      <label><span data-i18n="period"></span><select id="period"></select></label>
-    </div>
-    <div class="row" id="moodRow" hidden>
-      <span class="label" data-i18n="mood"></span>
-      <div class="chips" id="moodChips"></div>
-    </div>
-  </section>
+  <!-- ===== 歌曲頁 ===== -->
+  <div id="viewSongs" hidden>
+    <section class="strip" id="memberStrip">
+      <div class="striphead">
+        <h2 data-i18n="membersTitle"></h2>
+        <div class="btns">
+          <button class="icon" id="stripPrev" aria-label="prev">‹</button>
+          <button class="icon" id="stripNext" aria-label="next">›</button>
+          <a class="btn" id="stripAll" href="#/members" data-i18n="viewAll"></a>
+        </div>
+      </div>
+      <div class="striprow" id="stripRow"></div>
+    </section>
 
-  <section class="actions">
-    <span id="count"></span>
-    <div class="btns">
-      <button id="playAll" class="btn primary" data-i18n="playAll"></button>
-      <a id="openYT" class="btn" target="_blank" rel="noopener">
-        <span data-i18n="openYT"></span> <small data-i18n="openYTHint"></small>
-      </a>
-    </div>
-  </section>
+    <section class="controls">
+      <input id="q" type="search" autocomplete="off" />
+      <div class="row">
+        <div class="chips" id="orgChips" role="group"></div>
+        <div class="chips" id="typeChips" role="group"></div>
+      </div>
+      <div class="row selects">
+        <label><span data-i18n="member"></span><select id="member"></select></label>
+        <label><span data-i18n="sort"></span><select id="sort"></select></label>
+        <label><span data-i18n="period"></span><select id="period"></select></label>
+      </div>
+      <div class="row" id="moodRow" hidden>
+        <span class="label" data-i18n="mood"></span>
+        <div class="chips" id="moodChips"></div>
+      </div>
+    </section>
 
-  <main id="grid" class="grid"></main>
-  <p id="empty" class="empty" hidden data-i18n="noResults"></p>
-  <div class="more"><button id="loadMore" class="btn" data-i18n="loadMore" hidden></button></div>
+    <section class="actions">
+      <span id="count"></span>
+      <div class="btns">
+        <button id="playAll" class="btn primary" data-i18n="playAll"></button>
+        <a id="openYT" class="btn" target="_blank" rel="noopener">
+          <span data-i18n="openYT"></span> <small data-i18n="openYTHint"></small>
+        </a>
+      </div>
+    </section>
+
+    <main id="grid" class="grid"></main>
+    <p id="empty" class="empty" hidden data-i18n="noResults"></p>
+    <div class="more"><button id="loadMore" class="btn" data-i18n="loadMore" hidden></button></div>
+  </div>
+
+  <!-- ===== 成員列表頁 ===== -->
+  <div id="viewMembers" hidden>
+    <section class="controls">
+      <input id="mq" type="search" autocomplete="off" />
+      <div class="row">
+        <div class="chips" id="mOrgChips" role="group"></div>
+      </div>
+      <div class="row selects">
+        <label><span data-i18n="sort"></span><select id="mSort"></select></label>
+        <label class="check"><input type="checkbox" id="mGrad" /> <span data-i18n="showGraduated"></span></label>
+      </div>
+    </section>
+    <div id="memberGroups"></div>
+  </div>
+
+  <!-- ===== 單一成員頁 ===== -->
+  <div id="viewMember" hidden></div>
 
   <footer>
     <p id="updated"></p>
@@ -68,7 +107,7 @@
     <div class="pinfo">
       <small data-i18n="nowPlaying"></small>
       <strong id="pTitle"></strong>
-      <span id="pMember"></span>
+      <a id="pMember" href="#/"></a>
     </div>
     <div class="pbtns">
       <button id="pPrev" class="icon" aria-label="prev">⏮</button>
