@@ -519,6 +519,16 @@
     if (!ytPlayer?.getPlayerState) return;
     if (playing) ytPlayer.pauseVideo(); else ytPlayer.playVideo();
   }
+  // 進度條
+  let seeking = false;
+  const fmtT = (t) => { t = Math.max(0, Math.floor(t || 0)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+  setInterval(() => {
+    if (!ytPlayer?.getDuration || $("#player").hidden || seeking) return;
+    const d = ytPlayer.getDuration() || 0, c = ytPlayer.getCurrentTime() || 0;
+    $("#pCur").textContent = fmtT(c); $("#pDur").textContent = fmtT(d);
+    const v = d ? Math.round((c / d) * 1000) : 0;
+    $("#pSeek").value = v; $("#pSeek").style.setProperty("--p", v / 10 + "%");
+  }, 500);
   let toastTimer;
   function playerToast(text) {
     const el = $("#pMode");
@@ -588,7 +598,8 @@
       ytPlayer = new YT.Player("yt", {
         host: "https://www.youtube-nocookie.com",
         videoId: s.id,
-        playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
+        // controls: 0 → 隱藏 YouTube 自己的控制列（改用我們的按鈕和進度條）
+        playerVars: { autoplay: 1, playsinline: 1, rel: 0, controls: 0, disablekb: 1, iv_load_policy: 3, cc_load_policy: 0 },
         events: {
           onReady: applyVolume,
           onStateChange: (e) => {
@@ -670,6 +681,17 @@
     const n = nextIndex(-1); if (n >= 0) playAt(n);
   };
   $("#pPlay").onclick = togglePlay;
+  $("#pSeek").addEventListener("input", (e) => {
+    seeking = true;
+    const d = ytPlayer?.getDuration?.() || 0;
+    $("#pCur").textContent = fmtT((e.target.value / 1000) * d);
+    e.target.style.setProperty("--p", e.target.value / 10 + "%");
+  });
+  $("#pSeek").addEventListener("change", (e) => {
+    const d = ytPlayer?.getDuration?.() || 0;
+    if (d) ytPlayer.seekTo((e.target.value / 1000) * d, true);
+    seeking = false;
+  });
   // 空白鍵：播放／暫停（在輸入框裡打字時不觸發）
   document.addEventListener("keydown", (e) => {
     if (e.code !== "Space" || $("#player").hidden) return;
