@@ -375,7 +375,7 @@
 
   // ---------- AI 找歌 ----------
   const A = { q: "", org: "all", data: null, busy: false, err: "" };
-  let aiSongs = [], aiTimer;
+  let aiSongs = [], aiMore = [], aiShown = PAGE, aiTimer;
   function renderAIForm() {
     $("#aiq").placeholder = T("aiPlaceholder");
     if (document.activeElement !== $("#aiq")) $("#aiq").value = A.q;
@@ -399,6 +399,8 @@
     if (!d) { el.innerHTML = ""; return; }
     const byId = Object.fromEntries(songs.map((s) => [s.id, s]));
     aiSongs = d.songs.map((x) => byId[x.id] && { ...byId[x.id], reason: x.reason }).filter(Boolean);
+    aiMore = (d.more || []).map((id) => byId[id]).filter(Boolean);
+    aiShown = PAGE;
     el.innerHTML = `
       <section class="panel2 aires">
         <div class="striphead">
@@ -410,10 +412,21 @@
           </div>
         </div>
         <div class="grid" id="aiGrid">${aiSongs.map((s) => card(s, s.reason)).join("")}</div>
-        <p class="note">${esc(T("aiNote"))}</p>
-      </section>`;
+      </section>
+      ${aiMore.length ? `<section class="panel2"><h3>${esc(T("aiMore", { n: aiMore.length }))}</h3>
+        <div class="grid" id="aiMoreGrid"></div>
+        <div class="more"><button class="btn" id="aiMoreBtn">${esc(T("loadMore"))}</button></div></section>` : ""}
+      <p class="note">${esc(T("aiNote"))}</p>`;
     setYT($("#aiOpenYT"), aiSongs);
-    $("#aiPlayAll").onclick = () => { queue = aiSongs; playAt(0); };
+    $("#aiPlayAll").onclick = () => { queue = [...aiSongs, ...aiMore]; playAt(0); };
+    renderAIMore();
+    $("#aiMoreBtn")?.addEventListener("click", () => { aiShown += PAGE; renderAIMore(); });
+  }
+  function renderAIMore() {
+    const g = $("#aiMoreGrid");
+    if (!g) return;
+    g.innerHTML = aiMore.slice(0, aiShown).map((s) => card(s)).join("");
+    $("#aiMoreBtn").hidden = aiShown >= aiMore.length;
   }
   async function runAI(q) {
     q = (q || "").trim();
@@ -434,7 +447,7 @@
   $("#aiResult").addEventListener("click", (e) => {
     const c = e.target.closest(".card");
     if (!c || e.target.closest("a")) return;
-    queue = aiSongs;
+    queue = [...aiSongs, ...aiMore];
     playAt(queue.findIndex((s) => s.id === c.dataset.id));
   });
 

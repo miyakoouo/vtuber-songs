@@ -8,6 +8,7 @@ const MOODS = ["happy", "sad", "hype", "motivate", "chill", "cute", "cool", "lov
 const LANG_NAME = { "zh-TW": "Traditional Chinese (Taiwan)", ja: "Japanese", en: "English", ko: "Korean" };
 const PICK = 25;
 const CANDIDATES = 70;
+const MORE_MAX = 800;
 
 let catalog = null, catalogAt = 0, channels = {}, modelName = null;
 const hits = new Map(); // 簡易流量限制（每個 IP 每分鐘最多 6 次）
@@ -36,7 +37,7 @@ async function search(req, env, ctx) {
 
   // 相同問題直接用快取（一天），省 AI 額度
   const cache = caches.default;
-  const cacheKey = new Request(`${url.origin}/api/search?q=${encodeURIComponent(q.toLowerCase())}&lang=${lang}&org=${org}`);
+  const cacheKey = new Request(`${url.origin}/api/search?q=${encodeURIComponent(q.toLowerCase())}&lang=${lang}&org=${org}&v=2`);
   const cached = await cache.match(cacheKey);
   if (cached) return cached;
 
@@ -65,7 +66,8 @@ async function search(req, env, ctx) {
   });
 
   // 第 2 步：在自己的資料裡打分數，挑出候選
-  const cands = rank(catalog, intent, org).slice(0, CANDIDATES);
+  const { top, matches } = rank(catalog, intent, org);
+  const cands = top.slice(0, CANDIDATES);
   if (!cands.length) return json({ error: "none" }, 404);
 
   // 第 3 步：AI 從候選中挑出最適合的歌，並寫推薦理由
@@ -96,8 +98,10 @@ async function search(req, env, ctx) {
     songs.push({ id: s.id, reason: String(p.reason || "").slice(0, 120) });
     if (songs.length >= PICK) break;
   }
+  // 其他所有符合條件的歌（依符合程度排序，不再呼叫 AI）
+  const more = matches.filter((s) => !seen.has(s.id)).slice(0, MORE_MAX).map((s) => s.id);
   const res = json(
-    { q, title: String(result.title || q).slice(0, 60), description: String(result.description || "").slice(0, 300), intent, songs },
+    { q, more, title: String(result.title || q).slice(0, 60), description: String(result.description || "").slice(0, 300), intent, songs },
     200, { "cache-control": "public, max-age=86400" });
   ctx.waitUntil(cache.put(cacheKey, res.clone()));
   return res;
@@ -170,23 +174,30 @@ function rank(list, it, org) {
     if (org !== "all" && s.org !== org) continue;
     if (it.type === "cover" && s.type !== "cover") continue;
     if (it.type === "original" && s.type !== "original") continue;
-    let sc = 0;
+    let sc = 0, moodHit = 0, bad = false;
     const m = s.mood || [];
-    m.forEach((x, i) => { if (want.has(x)) sc += i === 0 ? 3 : 2; if (avoid.has(x)) sc -= 4; });
-    if (s.e) sc += s.e >= lo && s.e <= hi ? 2 : -Math.min(Math.abs(s.e - lo), Math.abs(s.e - hi));
+    m.forEach((x, i) => { if (want.has(x)) { sc += i === 0 ? 3 : 2; moodHit++; } if (avoid.has(x)) { sc -= 4; bad = true; } });
+    const energyOk = !s.e || (s.e >= lo && s.e <= hi);
+    if (s.e) sc += energyOk ? 2 : -Math.min(Math.abs(s.e - lo), Math.abs(s.e - hi));
     const hay = (s.t + " " + (channels[s.ch]?.name || "") + " " + (channels[s.ch]?.en || "")).toLowerCase();
-    for (const k of kws) if (hay.includes(k)) sc += 6;
-    sc += Math.log10((s.v || 0) + 10) * 0.35 + Math.random() * 0.8; // 熱門度＋一點隨機，讓結果有變化
-    scored.push([sc, s]);
+    let kwHit = false;
+    for (const k of kws) if (hay.includes(k)) { sc += 6; kwHit = true; }
+    const pop = Math.log10((s.v || 0) + 10) * 0.35;
+    const moodOk = moodHit > 0 && !bad && energyOk; // 至少一個想要的氛圍、沒有要避開的、能量在範圍內
+    scored.push({ r: sc + pop + Math.random() * 0.8, sc: sc + pop, s, kwHit, moodOk });
   }
-  scored.sort((a, b) => b[0] - a[0]);
+  scored.sort((a, b) => b.r - a.r);
+  // 「更多符合的歌」：有提到特定歌手/歌名時（命中 5 首以上）只列命中的；否則列所有氛圍符合的
+  const kwList = scored.filter((x) => x.kwHit);
+  const pool = kwList.length >= 5 ? kwList : scored.filter((x) => x.moodOk || x.kwHit);
+  const matches = pool.sort((a, b) => b.sc - a.sc).map((x) => x.s);
   // 同一位歌手最多 3 首，讓合輯比較多元
   const per = {}, out = [];
-  for (const [, s] of scored) {
+  for (const { s } of scored) {
     per[s.ch] = (per[s.ch] || 0) + 1;
     if (per[s.ch] <= 3) out.push(s);
   }
-  return out;
+  return { top: out, matches };
 }
 
 function pickPrompt(q, lang, cands) {

@@ -1,6 +1,7 @@
 // 介面文字：繁中 / 日文 / 英文 / 韓文
 window.I18N = {
   "zh-TW": {
+    aiMore: "更多符合的歌曲（{n} 首）",
     navAI: "AI 找歌",
     aiTitle: "用一句話找歌", aiSub: "描述你現在的心情或場景，AI 會從所有歌曲裡幫你挑一張合輯。",
     aiPlaceholder: "例如：下雨天在窗邊發呆時想聽的歌", aiGo: "幫我找歌", aiScope: "範圍",
@@ -35,6 +36,7 @@ window.I18N = {
     notFound: "找不到這位成員",
   },
   ja: {
+    aiMore: "その他の該当曲（{n} 曲）",
     navAI: "AIで探す",
     aiTitle: "ひとことで曲を探す", aiSub: "今の気分やシーンを書くと、AIが全楽曲からプレイリストを作ります。",
     aiPlaceholder: "例：雨の日に窓辺でぼーっと聴きたい曲", aiGo: "探す", aiScope: "範囲",
@@ -69,6 +71,7 @@ window.I18N = {
     notFound: "メンバーが見つかりません",
   },
   en: {
+    aiMore: "More matching songs ({n})",
     navAI: "AI Finder",
     aiTitle: "Find songs with one sentence", aiSub: "Describe your mood or scene and AI will build a playlist from every song.",
     aiPlaceholder: "e.g. Songs for staring out the window on a rainy day", aiGo: "Find songs", aiScope: "Scope",
@@ -103,6 +106,7 @@ window.I18N = {
     notFound: "Member not found",
   },
   ko: {
+    aiMore: "더 많은 추천곡 ({n}곡)",
     navAI: "AI 추천",
     aiTitle: "한 문장으로 노래 찾기", aiSub: "지금 기분이나 상황을 적으면 AI가 전체 곡에서 플레이리스트를 만들어 줍니다.",
     aiPlaceholder: "예: 비 오는 날 창가에서 멍하니 듣고 싶은 노래", aiGo: "찾기", aiScope: "범위",
