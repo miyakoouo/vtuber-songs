@@ -1,0 +1,42 @@
+name: 自動更新歌曲
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: crawl
+  cancel-in-progress: false
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 檢查分類規則
+        run: node scripts/test-classify.mjs
+
+      - name: 抓取歌曲
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          HOLODEX_API_KEY: ${{ secrets.HOLODEX_API_KEY }}
+          QUOTA_BUDGET: "2400"
+        run: node scripts/crawl.mjs
+
+      - name: 存回 GitHub
+        run: |
+          git config user.name "song-bot"
+          git config user.email "song-bot@users.noreply.github.com"
+          git add site/data data
+          git diff --cached --quiet || git commit -m "自動更新歌曲資料"
+          git push
