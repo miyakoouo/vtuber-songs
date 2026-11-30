@@ -1,6 +1,7 @@
 // 介面文字：繁中 / 日文 / 英文 / 韓文
 window.I18N = {
   "zh-TW": {
+    filters: "篩選",
     membersSel: "已選 {n} 位", clear: "清除",
     minimize: "縮小播放器", expand: "展開播放器",
     play: "播放", pause: "暫停",
@@ -41,6 +42,7 @@ window.I18N = {
     notFound: "找不到這位成員",
   },
   ja: {
+    filters: "絞り込み",
     membersSel: "{n} 人選択中", clear: "クリア",
     minimize: "プレーヤーを小さく", expand: "プレーヤーを広げる",
     play: "再生", pause: "一時停止",
@@ -81,6 +83,7 @@ window.I18N = {
     notFound: "メンバーが見つかりません",
   },
   en: {
+    filters: "Filters",
     membersSel: "{n} selected", clear: "Clear",
     minimize: "Minimize player", expand: "Expand player",
     play: "Play", pause: "Pause",
@@ -121,6 +124,7 @@ window.I18N = {
     notFound: "Member not found",
   },
   ko: {
+    filters: "필터",
     membersSel: "{n}명 선택", clear: "초기화",
     minimize: "플레이어 축소", expand: "플레이어 확대",
     play: "재생", pause: "일시정지",

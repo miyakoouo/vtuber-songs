@@ -280,7 +280,7 @@
     views: (a, b) => b.v - a.v,
   })[k];
   function renderSongGrid() {
-    $("#grid").innerHTML = list.slice(0, shown).map(card).join("");
+    $("#grid").innerHTML = list.slice(0, shown).map((s) => card(s)).join("");
     $("#count").textContent = T("results", { n: list.length.toLocaleString(locale()) });
     $("#empty").hidden = list.length > 0;
     $("#loadMore").hidden = shown >= list.length;
@@ -292,9 +292,14 @@
     if (url) { a.href = url; a.removeAttribute("aria-disabled"); }
     else { a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); }
   }
+  function renderFilterCount() {
+    const n = [S.org !== "all", S.type !== "all", selMembers().length > 0, !!S.artist, S.sort !== "newest", S.period !== "any", !!S.mood].filter(Boolean).length;
+    $("#fCount").hidden = !n; $("#fCount").textContent = n;
+  }
   function updateSongs(resetPage = true) {
     if (resetPage) shown = PAGE;
     syncURL();
+    renderFilterCount();
     renderSongControls();
     renderStrip();
     filterSongs();
@@ -427,7 +432,7 @@
         <div><small>${esc(T("statLatest"))}</small><b>${all[0] ? esc(fmtAgo(all[0].pub)) : "—"}</b></div>
       </section>
 
-      ${top.length ? `<section class="panel2"><h3>${esc(T("topSongs"))}</h3><div class="grid top3" id="topGrid">${top.map(card).join("")}</div></section>` : ""}
+      ${top.length ? `<section class="panel2"><h3>${esc(T("topSongs"))}</h3><div class="grid top3" id="topGrid">${top.map((s) => card(s)).join("")}</div></section>` : ""}
 
       ${moods.length ? `<section class="panel2"><h3>${esc(T("moodDist"))}</h3><div class="bars">${moods.map(([m, n]) =>
         `<div class="barrow"><span>${esc(moodLabel(m))}</span><div class="bar"><i style="width:${Math.round((n / moodMax) * 100)}%;background:${color}"></i></div><small>${n}</small></div>`).join("")}</div></section>` : ""}
@@ -441,7 +446,7 @@
             <a class="btn" id="mOpenYT" target="_blank" rel="noopener">${esc(T("openYT"))}</a>
           </div>
         </div>
-        <div class="grid" id="mGrid">${memberSongs.map(card).join("")}</div>
+        <div class="grid" id="mGrid">${memberSongs.map((s) => card(s)).join("")}</div>
         ${all.length ? "" : `<p class="empty">${esc(T("noSongsYet"))}</p>`}
       </section>`;
 
@@ -735,6 +740,7 @@
     const n = nextIndex(-1); if (n >= 0) playAt(n);
   };
   $("#pPlay").onclick = togglePlay;
+  $("#fToggle").onclick = () => $("#songControls").classList.toggle("open");
   $("#pMin").onclick = () => { store.set("mini", store.get("mini") === "1" ? "0" : "1"); renderPlayerCtrl(); };
   $("#pSeek").addEventListener("input", (e) => {
     seeking = true;
