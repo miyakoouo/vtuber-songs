@@ -161,17 +161,23 @@ async function backfill(candidates, reserve) {
 async function verify(candidates) {
   const ids = [...candidates.keys()];
   let added = 0;
+  const rejected = { short: 0, long: 0, missing: 0 };
   for (let i = 0; i < ids.length && left() > 0; i += 50) {
     const batch = ids.slice(i, i + 50);
     const r = await yt("videos", {
       part: "snippet,contentDetails,statistics,liveStreamingDetails", id: batch.join(","), maxResults: 50,
     });
+    rejected.missing += batch.length - (r.items || []).length;
     for (const v of r.items || []) {
       const c = candidates.get(v.id);
       const forced = overrides.include.includes(v.id);
       const dur = parseDuration(v.contentDetails?.duration);
-      const isLive = !!v.liveStreamingDetails?.actualStartTime;
-      if (!forced && (isLive || !isSongLength(dur))) continue;
+      // 注意：「首播（Premiere）」也有 liveStreamingDetails，所以不能用它判斷直播；
+      // 歌回直播通常很長，用長度上限（15 分鐘）排除即可。
+      if (!forced && !isSongLength(dur)) {
+        rejected[dur < 60 ? "short" : "long"]++;
+        continue;
+      }
       songs.set(v.id, {
         id: v.id,
         t: v.snippet.title,
@@ -187,6 +193,7 @@ async function verify(candidates) {
     }
   }
   console.log(`🎵 新增 ${added} 首歌（候選 ${ids.length} 部）`);
+  console.log(`   排除：太短/Shorts ${rejected.short}、太長/直播 ${rejected.long}、已刪除/私人 ${rejected.missing}`);
 }
 
 // ---------- 4. 更新觀看數、移除已刪除影片 ----------
