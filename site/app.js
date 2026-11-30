@@ -126,7 +126,7 @@
   }
   const orgChipOpts = () => [["all", T("all")], ...meta.orgs.map((o) => [o.key, o.name[S.lang] || o.name.en, o.color])];
 
-  function card(s) {
+  function card(s, reason = "") {
     const org = orgOf(s.org);
     const thumb = s.demo
       ? `<div class="ph">♪</div>`
@@ -144,6 +144,7 @@
           <span>${fmtDate(s.pub)}</span>
         </div>
         <div class="meta"><span>${esc(T("viewsN", { n: fmtNum(s.v) }))}</span></div>
+        ${reason ? `<div class="reason">💬 ${esc(reason)}</div>` : ""}
         ${(s.mood || []).length ? `<div class="tags">${s.mood.map((m) => `<span class="tag">${esc(moodLabel(m))}</span>`).join("")}</div>` : ""}
       </div>
     </article>`;
@@ -372,6 +373,71 @@
     document.title = `${chName(id)} | ${T("title")}`;
   }
 
+  // ---------- AI 找歌 ----------
+  const A = { q: "", org: "all", data: null, busy: false, err: "" };
+  let aiSongs = [], aiTimer;
+  function renderAIForm() {
+    $("#aiq").placeholder = T("aiPlaceholder");
+    if (document.activeElement !== $("#aiq")) $("#aiq").value = A.q;
+    chips($("#aiOrgChips"), orgChipOpts(), A.org, (v) => { A.org = v; renderAIForm(); });
+    const ex = I18N[S.lang].aiExamples || I18N.en.aiExamples;
+    $("#aiExamples").innerHTML = ex.map((e) => `<button class="chip ex" data-v="${esc(e)}">${esc(e)}</button>`).join("");
+    $("#aiExamples").onclick = (e) => { const b = e.target.closest(".chip"); if (b) runAI(b.dataset.v); };
+  }
+  function renderAIResult() {
+    const el = $("#aiResult");
+    clearInterval(aiTimer);
+    if (A.busy) {
+      const msgs = I18N[S.lang].aiLoading || I18N.en.aiLoading;
+      let i = 0;
+      el.innerHTML = `<div class="ailoading"><span class="eq"><i></i><i></i><i></i><i></i></span><span id="aiMsg">${esc(msgs[0])}</span></div>`;
+      aiTimer = setInterval(() => { i = (i + 1) % msgs.length; const m = $("#aiMsg"); if (m) m.textContent = msgs[i]; }, 1800);
+      return;
+    }
+    if (A.err) { el.innerHTML = `<p class="empty">${esc((I18N[S.lang].aiErr || I18N.en.aiErr)[A.err] || A.err)}</p>`; return; }
+    const d = A.data;
+    if (!d) { el.innerHTML = ""; return; }
+    const byId = Object.fromEntries(songs.map((s) => [s.id, s]));
+    aiSongs = d.songs.map((x) => byId[x.id] && { ...byId[x.id], reason: x.reason }).filter(Boolean);
+    el.innerHTML = `
+      <section class="panel2 aires">
+        <div class="striphead">
+          <div><h3>🎧 ${esc(d.title)}</h3><p class="aidesc">${esc(d.description)}</p>
+            <div class="tags">${(d.intent?.moods || []).map((m) => `<span class="tag">${esc(moodLabel(m))}</span>`).join("")}</div></div>
+          <div class="btns">
+            <button class="btn primary" id="aiPlayAll">${esc(T("playAll"))}</button>
+            <a class="btn" id="aiOpenYT" target="_blank" rel="noopener">${esc(T("openYT"))}</a>
+          </div>
+        </div>
+        <div class="grid" id="aiGrid">${aiSongs.map((s) => card(s, s.reason)).join("")}</div>
+        <p class="note">${esc(T("aiNote"))}</p>
+      </section>`;
+    setYT($("#aiOpenYT"), aiSongs);
+    $("#aiPlayAll").onclick = () => { queue = aiSongs; playAt(0); };
+  }
+  async function runAI(q) {
+    q = (q || "").trim();
+    if (!q) return;
+    A.q = q; A.busy = true; A.err = ""; A.data = null;
+    $("#aiq").value = q;
+    history.replaceState(null, "", location.search + "#/ai?q=" + encodeURIComponent(q) + (A.org !== "all" ? "&org=" + A.org : ""));
+    renderAIResult();
+    try {
+      const r = await fetch(`/api/search?q=${encodeURIComponent(q)}&lang=${S.lang}&org=${A.org}`);
+      const d = await r.json().catch(() => ({ error: "server" }));
+      if (!r.ok || d.error) A.err = d.error || "server"; else A.data = d;
+    } catch { A.err = "server"; }
+    A.busy = false;
+    renderAIResult();
+  }
+  $("#aiForm").onsubmit = (e) => { e.preventDefault(); runAI($("#aiq").value); };
+  $("#aiResult").addEventListener("click", (e) => {
+    const c = e.target.closest(".card");
+    if (!c || e.target.closest("a")) return;
+    queue = aiSongs;
+    playAt(queue.findIndex((s) => s.id === c.dataset.id));
+  });
+
   // ---------- 播放器（播完自動下一首） ----------
   function loadYT() {
     if (ytReady) return ytReady;
@@ -412,6 +478,12 @@
     const h = location.hash.replace(/^#/, "") || "/";
     const [path, qs] = h.split("?");
     if (path.startsWith("/member/")) { view = "member"; memberId = decodeURIComponent(path.slice(8)); M.type = "all"; }
+    else if (path.startsWith("/ai")) {
+      view = "ai";
+      const p = new URLSearchParams(qs || "");
+      if (p.get("org")) A.org = p.get("org");
+      if (p.get("q") && p.get("q") !== A.q && !A.busy) { A.q = p.get("q"); setTimeout(() => runAI(A.q), 0); }
+    }
     else if (path.startsWith("/members")) {
       view = "members";
       const o = new URLSearchParams(qs || "").get("org");
@@ -420,8 +492,9 @@
     $("#viewSongs").hidden = view !== "songs";
     $("#viewMembers").hidden = view !== "members";
     $("#viewMember").hidden = view !== "member";
+    $("#viewAI").hidden = view !== "ai";
     document.querySelectorAll("[data-nav]").forEach((a) =>
-      a.classList.toggle("on", a.dataset.nav === (view === "songs" ? "songs" : "members")));
+      a.classList.toggle("on", a.dataset.nav === (view === "member" ? "members" : view)));
     render();
     window.scrollTo(0, 0);
   }
@@ -429,6 +502,7 @@
     document.title = T("title");
     if (view === "songs") updateSongs(false);
     else if (view === "members") renderMembers();
+    else if (view === "ai") { renderAIForm(); renderAIResult(); }
     else renderMember();
   }
 

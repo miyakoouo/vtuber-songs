@@ -21,6 +21,7 @@
       <nav class="nav">
         <a href="#/" data-nav="songs" data-i18n="navSongs"></a>
         <a href="#/members" data-nav="members" data-i18n="navMembers"></a>
+        <a href="#/ai" data-nav="ai" data-i18n="navAI"></a>
       </nav>
       <select id="lang" aria-label="Language">
         <option value="zh-TW">繁體中文</option>
@@ -92,6 +93,21 @@
       </div>
     </section>
     <div id="memberGroups"></div>
+  </div>
+
+  <!-- ===== AI 找歌 ===== -->
+  <div id="viewAI" hidden>
+    <section class="aibox">
+      <h2 data-i18n="aiTitle"></h2>
+      <p data-i18n="aiSub"></p>
+      <form id="aiForm" class="aiform">
+        <input id="aiq" maxlength="200" autocomplete="off" />
+        <button class="btn primary" data-i18n="aiGo"></button>
+      </form>
+      <div class="row"><span class="label" data-i18n="aiScope"></span><div class="chips" id="aiOrgChips"></div></div>
+      <div class="chips" id="aiExamples"></div>
+    </section>
+    <div id="aiResult"></div>
   </div>
 
   <!-- ===== 單一成員頁 ===== -->
