@@ -189,17 +189,66 @@
     });
   }
 
+  // ---------- 成員複選 ----------
+  const selMembers = () => (S.member ? S.member.split(",").filter(Boolean) : []);
+  const setMembers = (arr) => { S.member = [...new Set(arr)].join(","); };
+  let mpCounts = {};
+  function renderMemberPicker() {
+    const sel = selMembers();
+    $("#mpBtn").textContent = sel.length === 0 ? T("allMembers") : sel.length === 1 ? chName(sel[0]) : T("membersSel", { n: sel.length });
+    $("#mpBtn").classList.toggle("on", sel.length > 0);
+    $("#mpSearch").placeholder = T("searchMembers");
+    $("#mpChips").innerHTML = sel.map((id) =>
+      `<button class="chip mchip" data-id="${esc(id)}" style="--c:${colorOf(id)}"><span class="av xs">${avHTML(id, 48)}</span>${esc(chName(id))} <b>×</b></button>`).join("");
+    renderMemberList();
+  }
+  function renderMemberList() {
+    const sel = new Set(selMembers());
+    const q = $("#mpSearch").value.trim().toLowerCase();
+    const ids = Object.keys(mpCounts)
+      .filter((id) => !q || chName(id).toLowerCase().includes(q) || (channels[id]?.name || "").toLowerCase().includes(q))
+      .sort((a, b) => (sel.has(b) - sel.has(a)) || mpCounts[b] - mpCounts[a]);
+    $("#mpList").innerHTML = ids.map((id) => `
+      <label class="mpitem" style="--c:${colorOf(id)}">
+        <input type="checkbox" data-id="${esc(id)}" ${sel.has(id) ? "checked" : ""} />
+        <span class="av xs">${avHTML(id, 48)}</span>
+        <span class="nm">${esc(chName(id))}</span>
+        <small>${mpCounts[id]}</small>
+      </label>`).join("") || `<p class="empty">${esc(T("noResults"))}</p>`;
+  }
+  $("#mpBtn").onclick = (e) => {
+    e.stopPropagation();
+    const p = $("#mpPanel"); p.hidden = !p.hidden;
+    if (!p.hidden) { $("#mpSearch").value = ""; renderMemberList(); $("#mpSearch").focus(); }
+  };
+  $("#mpSearch").oninput = renderMemberList;
+  $("#mpList").addEventListener("change", (e) => {
+    const id = e.target.dataset.id; if (!id) return;
+    const sel = selMembers();
+    setMembers(e.target.checked ? [...sel, id] : sel.filter((x) => x !== id));
+    updateSongs(); renderMemberList();
+  });
+  $("#mpClear").onclick = () => { setMembers([]); updateSongs(); };
+  $("#mpChips").addEventListener("click", (e) => {
+    const b = e.target.closest(".mchip"); if (!b) return;
+    setMembers(selMembers().filter((x) => x !== b.dataset.id)); updateSongs();
+  });
+  document.addEventListener("click", (e) => { if (!e.target.closest("#mpick")) $("#mpPanel").hidden = true; });
+
   // ---------- 歌曲頁 ----------
   function renderSongControls() {
-    chips($("#orgChips"), orgChipOpts(), S.org, (v) => { S.org = v; S.member = ""; updateSongs(); });
+    chips($("#orgChips"), orgChipOpts(), S.org, (v) => {
+      S.org = v;
+      setMembers(selMembers().filter((id) => v === "all" || channels[id]?.org === v));
+      updateSongs();
+    });
     chips($("#typeChips"), [["all", T("all")], ["cover", T("cover")], ["original", T("original")]],
       S.type, (v) => { S.type = v; updateSongs(); });
     const counts = {};
     for (const s of songs) if (S.org === "all" || s.org === S.org) counts[s.ch] = (counts[s.ch] || 0) + 1;
-    const members = Object.keys(counts)
-      .map((id) => [id, `${chName(id) || id} (${counts[id]})`])
-      .sort((a, b) => a[1].localeCompare(b[1], locale()));
-    fillSelect($("#member"), [["", T("allMembers")], ...members], S.member);
+    mpCounts = counts;
+    for (const id of selMembers()) if (!(id in mpCounts)) mpCounts[id] = 0;
+    renderMemberPicker();
     const present = new Set(songs.flatMap((s) => s.mood || []));
     const ac = {}, aname = {};
     for (const s of songs) if (s.a && (S.org === "all" || s.org === S.org)) { ac[s.a] = (ac[s.a] || 0) + 1; aname[s.a] = artistName(s); }
@@ -216,7 +265,7 @@
     list = songs.filter((s) =>
       (S.org === "all" || s.org === S.org) &&
       (S.type === "all" || s.type === S.type) &&
-      (!S.member || s.ch === S.member) &&
+      (!S.member || selMembers().includes(s.ch)) &&
       (!S.artist || s.a === S.artist) &&
       (!S.mood || (s.mood || []).includes(S.mood)) &&
       (!since || new Date(s.pub).getTime() >= since) &&
@@ -507,6 +556,8 @@
     prev: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="4" y="5" width="2.6" height="14" rx="1"/><path d="M20 5.9v12.2a1 1 0 0 1-1.55.83L9.6 12.83a1 1 0 0 1 0-1.66l8.85-6.1A1 1 0 0 1 20 5.9z"/></svg>`,
     next: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="17.4" y="5" width="2.6" height="14" rx="1"/><path d="M4 5.9v12.2a1 1 0 0 0 1.55.83l8.85-6.1a1 1 0 0 0 0-1.66L5.55 5.07A1 1 0 0 0 4 5.9z"/></svg>`,
     close: svg(`<path d="M6 6l12 12M18 6 6 18"/>`),
+    down: svg(`<path d="M6 9l6 6 6-6"/>`),
+    up: svg(`<path d="M6 15l6-6 6 6"/>`),
     shuffle: svg(`<path d="M18 4l3 3-3 3"/><path d="M18 20l3-3-3-3"/><path d="M3 7h3a5 5 0 0 1 5 5 5 5 0 0 0 5 5h5"/><path d="M21 7h-5a4.98 4.98 0 0 0-3 1m-4 8a4.98 4.98 0 0 1-3 1H3"/>`),
   };
   let playing = false;
@@ -547,6 +598,10 @@
     $("#pPrev").innerHTML = ICON.prev; $("#pNext").innerHTML = ICON.next; $("#pClose").innerHTML = ICON.close;
     $("#pPrev").title = T("prev"); $("#pNext").title = T("next"); $("#pClose").title = T("close");
     renderPlayBtn();
+    const mini = store.get("mini") === "1";
+    $("#player").classList.toggle("mini", mini);
+    $("#pMin").innerHTML = mini ? ICON.up : ICON.down;
+    $("#pMin").title = T(mini ? "expand" : "minimize"); $("#pMin").setAttribute("aria-label", $("#pMin").title);
     $("#pShuf").classList.toggle("dim", !P.shuffle);
     const sb = $("#pShuf");
     sb.title = T(P.shuffle ? "shuffleOn" : "shuffleOff"); sb.classList.toggle("on", P.shuffle);
@@ -658,7 +713,6 @@
   $("#mq").oninput = (e) => { clearTimeout(mqTimer); mqTimer = setTimeout(() => { M.q = e.target.value; renderMembers(); }, 200); };
   $("#mSort").onchange = (e) => { M.sort = e.target.value; renderMembers(); };
   $("#mGrad").onchange = (e) => { M.grad = e.target.checked; renderMembers(); };
-  $("#member").onchange = (e) => { S.member = e.target.value; updateSongs(); };
   $("#artist").onchange = (e) => { S.artist = e.target.value; updateSongs(); };
   $("#sort").onchange = (e) => { S.sort = e.target.value; updateSongs(); };
   $("#period").onchange = (e) => { S.period = e.target.value; updateSongs(); };
@@ -681,6 +735,7 @@
     const n = nextIndex(-1); if (n >= 0) playAt(n);
   };
   $("#pPlay").onclick = togglePlay;
+  $("#pMin").onclick = () => { store.set("mini", store.get("mini") === "1" ? "0" : "1"); renderPlayerCtrl(); };
   $("#pSeek").addEventListener("input", (e) => {
     seeking = true;
     const d = ytPlayer?.getDuration?.() || 0;
