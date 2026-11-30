@@ -1,6 +1,7 @@
 // 介面文字：繁中 / 日文 / 英文 / 韓文
 window.I18N = {
   "zh-TW": {
+    moods: { happy: "開心", sad: "悲傷", hype: "亢奮", motivate: "熱血", chill: "放鬆", cute: "可愛", cool: "帥氣", love: "戀愛", emotional: "感人", dark: "黑暗" },
     title: "VTuber 歌曲收集站",
     subtitle: "VSPO!・彩虹社・Stellive 的翻唱與原創曲",
     navSongs: "歌曲", navMembers: "成員",
@@ -27,6 +28,7 @@ window.I18N = {
     notFound: "找不到這位成員",
   },
   ja: {
+    moods: { happy: "ハッピー", sad: "切ない", hype: "アゲアゲ", motivate: "熱い", chill: "まったり", cute: "かわいい", cool: "かっこいい", love: "恋愛", emotional: "エモい", dark: "ダーク" },
     title: "VTuber 歌コレクション",
     subtitle: "ぶいすぽっ！・にじさんじ・ステライブの歌ってみた＆オリジナル曲",
     navSongs: "楽曲", navMembers: "メンバー",
@@ -53,6 +55,7 @@ window.I18N = {
     notFound: "メンバーが見つかりません",
   },
   en: {
+    moods: { happy: "Happy", sad: "Sad", hype: "Hype", motivate: "Motivating", chill: "Chill", cute: "Cute", cool: "Cool", love: "Love", emotional: "Emotional", dark: "Dark" },
     title: "VTuber Song Collection",
     subtitle: "Covers & original songs from VSPO!, NIJISANJI and Stellive",
     navSongs: "Songs", navMembers: "Members",
@@ -79,6 +82,7 @@ window.I18N = {
     notFound: "Member not found",
   },
   ko: {
+    moods: { happy: "신나는", sad: "슬픈", hype: "텐션 업", motivate: "열정", chill: "잔잔한", cute: "귀여운", cool: "멋있는", love: "사랑", emotional: "감동", dark: "다크" },
     title: "VTuber 노래 모음",
     subtitle: "VSPO!・니지산지・스텔라이브의 커버곡과 오리지널곡",
     navSongs: "노래", navMembers: "멤버",

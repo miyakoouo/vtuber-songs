@@ -56,6 +56,8 @@
     return rtf.format(Math.round(days / 365), "year");
   };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const MOOD_ORDER = ["happy", "hype", "motivate", "cute", "cool", "love", "chill", "emotional", "sad", "dark"];
+  const moodLabel = (m) => I18N[S.lang].moods?.[m] || I18N.en.moods?.[m] || m;
   const orgOf = (key) => meta.orgs.find((o) => o.key === key);
   const orgName = (key) => { const o = orgOf(key); return o ? o.name[S.lang] || o.name.en : key; };
 
@@ -142,7 +144,7 @@
           <span>${fmtDate(s.pub)}</span>
         </div>
         <div class="meta"><span>${esc(T("viewsN", { n: fmtNum(s.v) }))}</span></div>
-        ${(s.mood || []).length ? `<div class="tags">${s.mood.map((m) => `<span class="tag">${esc(m)}</span>`).join("")}</div>` : ""}
+        ${(s.mood || []).length ? `<div class="tags">${s.mood.map((m) => `<span class="tag">${esc(moodLabel(m))}</span>`).join("")}</div>` : ""}
       </div>
     </article>`;
   }
@@ -174,9 +176,10 @@
       .map((id) => [id, `${chName(id) || id} (${counts[id]})`])
       .sort((a, b) => a[1].localeCompare(b[1], locale()));
     fillSelect($("#member"), [["", T("allMembers")], ...members], S.member);
-    const moods = [...new Set(songs.flatMap((s) => s.mood || []))];
+    const present = new Set(songs.flatMap((s) => s.mood || []));
+    const moods = [...MOOD_ORDER.filter((m) => present.has(m)), ...[...present].filter((m) => !MOOD_ORDER.includes(m))];
     $("#moodRow").hidden = !moods.length;
-    if (moods.length) chips($("#moodChips"), [["", T("all")], ...moods.map((m) => [m, m])], S.mood, (v) => { S.mood = v; updateSongs(); });
+    if (moods.length) chips($("#moodChips"), [["", T("all")], ...moods.map((m) => [m, moodLabel(m)])], S.mood, (v) => { S.mood = v; updateSongs(); });
   }
   function filterSongs() {
     const q = S.q.trim().toLowerCase();
@@ -348,7 +351,7 @@
       ${top.length ? `<section class="panel2"><h3>${esc(T("topSongs"))}</h3><div class="grid top3" id="topGrid">${top.map(card).join("")}</div></section>` : ""}
 
       ${moods.length ? `<section class="panel2"><h3>${esc(T("moodDist"))}</h3><div class="bars">${moods.map(([m, n]) =>
-        `<div class="barrow"><span>${esc(m)}</span><div class="bar"><i style="width:${Math.round((n / moodMax) * 100)}%;background:${color}"></i></div><small>${n}</small></div>`).join("")}</div></section>` : ""}
+        `<div class="barrow"><span>${esc(moodLabel(m))}</span><div class="bar"><i style="width:${Math.round((n / moodMax) * 100)}%;background:${color}"></i></div><small>${n}</small></div>`).join("")}</div></section>` : ""}
 
       <section class="panel2">
         <div class="striphead">
