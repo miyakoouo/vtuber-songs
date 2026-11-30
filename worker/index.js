@@ -37,7 +37,7 @@ async function search(req, env, ctx) {
 
   // 相同問題直接用快取（一天），省 AI 額度
   const cache = caches.default;
-  const cacheKey = new Request(`${url.origin}/api/search?q=${encodeURIComponent(q.toLowerCase())}&lang=${lang}&org=${org}&v=2`);
+  const cacheKey = new Request(`${url.origin}/api/search?q=${encodeURIComponent(q.toLowerCase())}&lang=${lang}&org=${org}&v=3`);
   const cached = await cache.match(cacheKey);
   if (cached) return cached;
 
@@ -66,14 +66,14 @@ async function search(req, env, ctx) {
   });
 
   // 第 2 步：在自己的資料裡打分數，挑出候選
-  const { top, matches } = rank(catalog, intent, org);
+  const { top, matches, strict } = rank(catalog, intent, org);
   const cands = top.slice(0, CANDIDATES);
   if (!cands.length) return json({ error: "none" }, 404);
 
   // 第 3 步：AI 從候選中挑出最適合的歌，並寫推薦理由
   let result;
   try {
-    result = await gemini(env, model, pickPrompt(q, lang, cands), {
+    result = await gemini(env, model, pickPrompt(q, lang, cands, strict), {
       type: "OBJECT",
       properties: {
         title: { type: "STRING" },
@@ -187,20 +187,21 @@ function rank(list, it, org) {
     scored.push({ r: sc + pop + Math.random() * 0.8, sc: sc + pop, s, kwHit, moodOk });
   }
   scored.sort((a, b) => b.r - a.r);
-  // 「更多符合的歌」：有提到特定歌手/歌名時（命中 5 首以上）只列命中的；否則列所有氛圍符合的
+  // 有指定歌手/歌名，而且命中 5 首以上 → 候選和「更多」都只用命中的歌，避免混進不相關的
   const kwList = scored.filter((x) => x.kwHit);
-  const pool = kwList.length >= 5 ? kwList : scored.filter((x) => x.moodOk || x.kwHit);
-  const matches = pool.sort((a, b) => b.sc - a.sc).map((x) => x.s);
+  const strict = kwList.length >= 5;
+  const pool = strict ? kwList : scored.filter((x) => x.moodOk || x.kwHit);
+  const matches = [...pool].sort((a, b) => b.sc - a.sc).map((x) => x.s);
   // 同一位歌手最多 3 首，讓合輯比較多元
   const per = {}, out = [];
-  for (const { s } of scored) {
+  for (const { s } of strict ? kwList : scored) {
     per[s.ch] = (per[s.ch] || 0) + 1;
-    if (per[s.ch] <= 3) out.push(s);
+    if (strict || per[s.ch] <= 3) out.push(s);
   }
-  return { top: out, matches };
+  return { top: out, matches, strict };
 }
 
-function pickPrompt(q, lang, cands) {
+function pickPrompt(q, lang, cands, strict) {
   const lines = cands.map((s, n) => `${n}. ${s.t} [${(s.mood || []).join("/")}, energy ${s.e || "?"}]`).join("\n");
   return `You are curating a playlist of VTuber songs for this request:
 "${q}"
@@ -208,7 +209,9 @@ function pickPrompt(q, lang, cands) {
 Candidates (number. title [moods, energy]):
 ${lines}
 
-Choose the ${PICK} best-fitting songs, ordered for a pleasant listening flow.
+Choose up to ${PICK} best-fitting songs, ordered for a pleasant listening flow.
+IMPORTANT: If the request names a specific artist, song, anime or game, ONLY pick songs that really match it
+(check the original artist of each cover carefully). Returning fewer songs is better than including wrong ones.${strict ? "\nAll candidates below already matched the named keywords." : ""}
 Write everything in ${LANG_NAME[lang]}:
 - title: a short catchy playlist name (max 20 characters)
 - description: 1-2 sentences describing the playlist vibe
