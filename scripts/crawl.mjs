@@ -57,7 +57,10 @@ async function holodex(pathname, params) {
 // ---------- 1. 更新頻道清單（一天一次） ----------
 async function refreshChannels() {
   const stale = Date.now() - state.channelsFetchedAt > 24 * 3600 * 1000;
-  if (!stale && Object.keys(channels).length) return;
+  // 設定檔裡新加了事務所、但頻道清單裡還沒有 → 立刻更新，不用等一天
+  const missing = orgsCfg.filter((o) => !Object.values(channels).some((c) => c.org === o.key)).map((o) => o.key);
+  if (missing.length) console.log(`🆕 新的事務所：${missing.join(", ")}，立刻更新頻道清單`);
+  if (!stale && !missing.length && Object.keys(channels).length) return;
   if (!HD_KEY) {
     console.warn("⚠️ 沒有 HOLODEX_API_KEY，沿用既有頻道清單。");
     return;
