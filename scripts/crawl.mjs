@@ -32,18 +32,37 @@ let used = 0;
 const left = () => BUDGET - used;
 
 async function yt(endpoint, params) {
-  used += 1;
-  const url = new URL(`https://www.googleapis.com/youtube/v3/${endpoint}`);
-  for (const [k, v] of Object.entries({ ...params, key: YT_KEY })) url.searchParams.set(k, v);
-  const res = await fetch(url);
-  const body = await res.json();
-  if (!res.ok) {
+  // YouTube 偶爾會回傳暫時性的伺服器錯誤（backendError 等）→ 等一下再試，最多 3 次
+  for (let attempt = 1; ; attempt++) {
+    used += 1;
+    const url = new URL(`https://www.googleapis.com/youtube/v3/${endpoint}`);
+    for (const [k, v] of Object.entries({ ...params, key: YT_KEY })) url.searchParams.set(k, v);
+    let res, body;
+    try {
+      res = await fetch(url);
+      body = await res.json();
+    } catch (e) {
+      if (attempt < 3) { await sleep(2000 * attempt); continue; }
+      throw new Error(`網路錯誤 ${endpoint}: ${e.message}`);
+    }
+    if (res.ok) return body;
     const reason = body?.error?.errors?.[0]?.reason || res.status;
     if (reason === "quotaExceeded") throw new Error("QUOTA");
     if (reason === "playlistNotFound") return { items: [] };
+    const temporary = res.status >= 500 || ["backendError", "internalError", "rateLimitExceeded"].includes(reason);
+    if (temporary && attempt < 3) { await sleep(2000 * attempt); continue; }
     throw new Error(`YouTube API 錯誤 ${endpoint}: ${reason} ${body?.error?.message || ""}`);
   }
-  return body;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// 單一頻道出錯時先跳過，下次再處理（配額用完則照常往上丟）
+async function safe(label, fn) {
+  try { return await fn(); }
+  catch (e) {
+    if (e.message === "QUOTA") throw e;
+    console.warn(`⚠️ ${label} 暫時失敗，下次再試：${e.message}`);
+    return null;
+  }
 }
 
 async function holodex(pathname, params) {
@@ -154,9 +173,10 @@ async function scanNew(candidates) {
   for (const chId of ids) {
     if (left() < 60) break;
     const st = (state.channels[chId] ||= {});
-    const r = await yt("playlistItems", {
+    const r = await safe(`頻道 ${chId}`, () => yt("playlistItems", {
       part: "snippet,contentDetails", playlistId: uploadsId(chId), maxResults: 50,
-    });
+    }));
+    if (!r) continue;
     const items = r.items || [];
     const newer = st.latest ? items.filter((i) => (i.contentDetails?.videoPublishedAt || "") > st.latest) : items;
     collect(newer, chId, candidates);
@@ -177,9 +197,10 @@ async function backfill(candidates, reserve) {
   while (todo.length && left() > reserve) {
     const chId = todo.shift();
     const st = state.channels[chId];
-    const r = await yt("playlistItems", {
+    const r = await safe(`補抓 ${chId}`, () => yt("playlistItems", {
       part: "snippet,contentDetails", playlistId: uploadsId(chId), maxResults: 50, pageToken: st.backfillToken,
-    });
+    }));
+    if (!r) continue;
     collect(r.items || [], chId, candidates);
     st.backfillToken = r.nextPageToken || null;
     st.pages = (st.pages || 0) + 1;
@@ -198,9 +219,10 @@ async function verify(candidates) {
   const rejected = { short: 0, long: 0, missing: 0 };
   for (let i = 0; i < ids.length && left() > 0; i += 50) {
     const batch = ids.slice(i, i + 50);
-    const r = await yt("videos", {
+    const r = await safe("查詢影片細節", () => yt("videos", {
       part: "snippet,contentDetails,statistics,liveStreamingDetails", id: batch.join(","), maxResults: 50,
-    });
+    }));
+    if (!r) continue;
     rejected.missing += batch.length - (r.items || []).length;
     for (const v of r.items || []) {
       const c = candidates.get(v.id);
@@ -236,7 +258,9 @@ async function refreshStats() {
   if (Math.ceil(ids.length / 50) > left()) return console.log("⏭️ 配額不足，這次跳過觀看數更新");
   const alive = new Set();
   for (let i = 0; i < ids.length; i += 50) {
-    const r = await yt("videos", { part: "statistics", id: ids.slice(i, i + 50).join(",") });
+    const batch = ids.slice(i, i + 50);
+    const r = await safe("更新觀看數", () => yt("videos", { part: "statistics", id: batch.join(",") }));
+    if (!r) { batch.forEach((id) => alive.add(id)); continue; } // 查詢失敗的這批先保留，不要誤刪
     for (const v of r.items || []) {
       alive.add(v.id);
       songs.get(v.id).v = Number(v.statistics?.viewCount || 0);
@@ -260,7 +284,7 @@ try {
   await refreshStats();
 } catch (e) {
   if (e.message === "QUOTA") console.warn("⚠️ 今天的 YouTube 配額用完了，下次排程會接著做。");
-  else { console.error(e); process.exitCode = 1; }
+  else console.warn(`⚠️ 這次執行中途出錯，已抓到的資料照常存檔，下次會接著做：${e.message}`);
 }
 
 // 歌曲的事務所跟著頻道走（頻道被重新分類時，舊歌也會一起更新）

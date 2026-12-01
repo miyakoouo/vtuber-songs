@@ -192,6 +192,7 @@
           <span>${fmtDate(s.pub)}</span>
         </div>
         <div class="meta"><span>${esc(T("viewsN", { n: fmtNum(s.v) }))}</span>${s.a ? `<a class="orig" href="${artistLink(s.a)}">🎤 ${esc(T("origBy", { a: artistName(s) }))}</a>` : ""}</div>
+        ${s.demo ? "" : `<a class="vibelink" href="#/song/${esc(s.id)}">💬 ${vibeCounts[s.id] ? esc(T("vibesN", { n: vibeCounts[s.id] })) : esc(T("shareTitle"))}</a>`}
         ${reason ? `<div class="reason">💬 ${esc(reason)}</div>` : ""}
         ${(s.mood || []).length ? `<div class="tags">${s.mood.map((m) => `<span class="tag">${esc(moodLabel(m))}</span>`).join("")}</div>` : ""}
       </div>
@@ -577,6 +578,245 @@
     });
     return ytReady;
   }
+  // ======================================================================
+  // 登入與意境分享
+  // ======================================================================
+  let me = null, loginEnabled = false, vibeCounts = {};
+  async function api(path, opt = {}) {
+    try {
+      const r = await fetch(path, {
+        method: opt.method || "GET",
+        headers: opt.body ? { "content-type": "application/json" } : {},
+        body: opt.body ? JSON.stringify(opt.body) : undefined,
+        cache: "no-store",
+      });
+      const data = await r.json().catch(() => ({}));
+      return { ok: r.ok, status: r.status, data };
+    } catch { return { ok: false, status: 0, data: { error: "server" } }; }
+  }
+  const errText = (code) => (I18N[S.lang].vibeErr || I18N.en.vibeErr)[code] || (I18N[S.lang].vibeErr || I18N.en.vibeErr).server;
+  let toastT;
+  function toast(msg) {
+    const t = $("#toast"); t.textContent = msg; t.hidden = false; t.classList.add("show");
+    clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove("show"); setTimeout(() => (t.hidden = true), 250); }, 2600);
+  }
+  const loginURL = () => "/api/auth/login?redirect=" + encodeURIComponent(location.pathname + location.search + location.hash);
+  const tagLabel = (labels, key) => (labels && (labels[S.lang] || labels.en)) || key;
+
+  async function loadMe() {
+    const r = await api("/api/me");
+    me = r.data.user || null; loginEnabled = !!r.data.login;
+    renderAuth();
+  }
+  async function loadCounts() {
+    const r = await api("/api/vibes/counts");
+    if (r.ok && r.data && !r.data.error) { vibeCounts = r.data; if (view === "songs") renderSongGrid(); }
+  }
+  function renderAuth() {
+    const el = $("#authBox");
+    if (!loginEnabled) { el.innerHTML = ""; return; }
+    if (!me) { el.innerHTML = `<a class="btn" href="${esc(loginURL())}">${esc(T("login"))}</a>`; return; }
+    el.innerHTML = `
+      <button class="avbtn" id="meBtn" aria-label="${esc(me.nick)}">${me.avatar ? `<img src="${esc(me.avatar)}" alt="" referrerpolicy="no-referrer">` : esc([...me.nick][0] || "?")}</button>
+      <div class="menu" id="meMenu" hidden>
+        <label class="label">${esc(T("nickname"))}</label>
+        <div class="row nickrow"><input id="nickIn" maxlength="20" value="${esc(me.nick)}"><button class="btn" id="nickSave">${esc(T("save"))}</button></div>
+        ${me.admin ? `<a class="btn" href="#/admin">${esc(T("adminPage"))}</a>` : ""}
+        <button class="btn" id="logoutBtn">${esc(T("logout"))}</button>
+      </div>`;
+    $("#meBtn").onclick = (e) => { e.stopPropagation(); $("#meMenu").hidden = !$("#meMenu").hidden; };
+    $("#nickSave").onclick = async () => {
+      const r = await api("/api/me", { method: "PUT", body: { nick: $("#nickIn").value } });
+      if (r.ok) { me = r.data.user; toast("✓"); renderAuth(); if (view === "song") renderSong(); } else toast(errText(r.data.error));
+    };
+    $("#logoutBtn").onclick = async () => { await api("/api/auth/logout", { method: "POST" }); me = null; renderAuth(); render(); };
+  }
+  document.addEventListener("click", (e) => { const m = $("#meMenu"); if (m && !e.composedPath().some((x) => x.id === "authBox")) m.hidden = true; });
+
+  // ---------- 單一歌曲頁 ----------
+  let songId = "", songData = null, showLow = false, posting = false;
+  function songById(id) { return songs.find((s) => s.id === id); }
+  async function loadSongVibes() {
+    const id = songId;
+    const r = await api(`/api/vibes?video=${encodeURIComponent(id)}`);
+    if (id !== songId) return;
+    songData = r.ok ? r.data : { tags: [], vibes: [], used: 0, limit: 3, error: r.data.error };
+    renderSong();
+  }
+  function renderSong() {
+    const el = $("#viewSong");
+    const s = songById(songId);
+    if (!s) { el.innerHTML = `<p class="empty">${esc(T("songNotFound"))}</p>`; return; }
+    const org = orgOf(s.org);
+    const d = songData;
+    const tags = (d?.tags || []);
+    const shownTags = tags.filter((t) => !t.hidden || showLow);
+    const lowN = tags.filter((t) => t.hidden).length;
+    const vote = (t) => me ? "" : "disabled";
+    const tagHTML = shownTags.map((t) => `
+      <div class="vtag${t.hidden ? " low" : ""}" style="--p:${t.score}%">
+        <div class="vtop"><b>${esc(tagLabel(t.labels, t.key))}</b><span class="pct">${t.score}%</span></div>
+        <div class="vbar"><i></i></div>
+        <div class="vbot"><small>${esc(T("vibesN", { n: t.n }))}</small>
+          <span class="vbtns">
+            <button class="tv${t.my === 1 ? " on" : ""}" data-tag="${esc(t.key)}" data-v="1" title="${esc(T("fits"))}">👍 ${t.up || ""}</button>
+            <button class="tv${t.my === -1 ? " on" : ""}" data-tag="${esc(t.key)}" data-v="-1" title="${esc(T("notFits"))}">👎 ${t.down || ""}</button>
+          </span></div>
+      </div>`).join("");
+    const used = d?.used || 0, limit = d?.limit || 3;
+    let form;
+    if (d?.error === "nodb") form = `<p class="note">${esc(errText("nodb"))}</p>`;
+    else if (!me) form = loginEnabled ? `<div class="loginbox"><p>${esc(T("loginToShare"))}</p><a class="btn primary" href="${esc(loginURL())}">${esc(T("loginGoogle"))}</a></div>` : "";
+    else if (me.banned) form = `<p class="note">${esc(errText("banned"))}</p>`;
+    else form = `
+      <form id="vibeForm" class="vibeform">
+        <textarea id="vibeText" maxlength="100" rows="2" placeholder="${esc(T("sharePh"))}"></textarea>
+        <div class="row vfrow"><small id="vibeCount">0/100</small><small>${esc(T("usedN", { n: used, max: limit }))}</small>
+          <button class="btn primary" id="vibeBtn" ${used >= limit ? "disabled" : ""}>${esc(T("shareBtn"))}</button></div>
+        <p class="verr" id="vibeErr" hidden></p>
+      </form>`;
+    const list = (d?.vibes || []).map((v) => `
+      <article class="vibe${v.hidden ? " hid" : ""}" data-id="${v.id}">
+        <div class="vhead"><span class="vav">${v.avatar ? `<img src="${esc(v.avatar)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<b>${esc([...v.nick][0] || "?")}</b></span>
+          <b class="vnick">${esc(v.nick)}</b><small>${esc(fmtAgo(new Date(v.created).toISOString()))}</small>
+          <span class="vmatch" title="${esc(T("aiMatch", { n: v.match }))}">AI ${v.match}%</span></div>
+        <p class="vtext">${esc(v.text)}</p>
+        ${v.hidden ? `<p class="note">${esc(T("hiddenNotice"))}</p>` : ""}
+        <div class="vfoot">
+          <span class="tags">${v.tags.map((k) => `<span class="tag">${esc(tagLabel(d.labels?.[k], k))}</span>`).join("")}</span>
+          <span class="vbtns">
+            ${v.mine ? `<span class="vsum">👍 ${v.up}</span><button class="lnk" data-act="del">${esc(T("del"))}</button>`
+              : `<button class="vv${v.my === 1 ? " on" : ""}" data-v="1">👍 ${v.up || ""}</button><button class="vv${v.my === -1 ? " on" : ""}" data-v="-1">👎</button>
+                 <button class="lnk" data-act="report">⚑ ${esc(T("report"))}</button>`}
+          </span></div>
+      </article>`).join("");
+    el.innerHTML = `
+      <div class="mback"><a href="javascript:history.length>1?history.back():location.hash='#/'">${esc(T("goBack"))}</a></div>
+      <section class="songhero" style="--c:${org?.color || "#8f7bff"}">
+        <button class="shthumb" id="songPlay" aria-label="play"><img src="https://i.ytimg.com/vi/${esc(s.id)}/mqdefault.jpg" alt="" onerror="this.style.visibility='hidden'"><span>▶</span></button>
+        <div class="shinfo">
+          <span class="badge ${s.type}">${esc(T(s.type))}</span>
+          <h2>${esc(s.t)}</h2>
+          <a class="who" href="${memberLink(s.ch)}">${avatar(s.ch, 48) ? `<img src="${esc(avatar(s.ch, 48))}" alt="" onerror="this.remove()">` : ""}<span>${esc(chName(s.ch))}</span></a>
+          <p class="meta2">${esc(fmtDate(s.pub))} · ${esc(T("viewsN", { n: fmtNum(s.v) }))}${s.a ? ` · <a class="orig" href="${artistLink(s.a)}">🎤 ${esc(T("origBy", { a: artistName(s) }))}</a>` : ""}</p>
+          ${(s.mood || []).length ? `<div class="tags">${s.mood.map((m) => `<span class="tag">${esc(moodLabel(m))}</span>`).join("")}</div>` : ""}
+          <div class="btns"><button class="btn primary" id="songPlay2">${esc(T("playSong"))}</button>
+            <a class="btn" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${esc(s.id)}">${esc(T("watchYT"))}</a></div>
+        </div>
+      </section>
+      <section class="panel2">
+        <div class="striphead"><h3>${esc(T("vibeTags"))}</h3><small class="muted">${esc(T("fitHelp"))}</small></div>
+        ${!d ? `<div class="ailoading"><span class="eq"><i></i><i></i><i></i><i></i></span></div>` :
+          tags.length ? `<div class="vtags">${tagHTML}</div>${lowN && !showLow ? `<button class="lnk" id="showLow">${esc(T("showLowTags", { n: lowN }))}</button>` : ""}` : `<p class="muted">${esc(T("noTags"))}</p>`}
+      </section>
+      <section class="panel2">
+        <h3>${esc(T("shareTitle"))}</h3>
+        ${d ? form : ""}
+      </section>
+      <section class="panel2">
+        <h3>${esc(T("allVibes"))}</h3>
+        ${d ? (list ? `<div class="vibes">${list}</div>` : `<p class="muted">${esc(T("noVibes"))}</p>`) : ""}
+      </section>`;
+    document.title = `${s.t} | ${T("title")}`;
+    const play = () => { queue = [s]; playAt(0); };
+    $("#songPlay").onclick = play; $("#songPlay2").onclick = play;
+    $("#showLow")?.addEventListener("click", () => { showLow = true; renderSong(); });
+    const ta = $("#vibeText");
+    if (ta) {
+      ta.oninput = () => { $("#vibeCount").textContent = `${[...ta.value].length}/100`; $("#vibeErr").hidden = true; };
+      $("#vibeForm").onsubmit = async (e) => {
+        e.preventDefault();
+        if (posting) return;
+        const text = ta.value.trim();
+        if ([...text].length < 2) { $("#vibeErr").textContent = errText("length"); $("#vibeErr").hidden = false; return; }
+        posting = true; $("#vibeBtn").disabled = true; $("#vibeBtn").textContent = T("analyzing");
+        const r = await api("/api/vibes", { method: "POST", body: { video: songId, text, lang: S.lang } });
+        posting = false;
+        if (r.ok) { toast(T("posted")); vibeCounts[songId] = (vibeCounts[songId] || 0) + 1; loadSongVibes(); }
+        else {
+          $("#vibeBtn").disabled = false; $("#vibeBtn").textContent = T("shareBtn");
+          $("#vibeErr").textContent = r.data.error === "rejected" && r.data.reason ? `${errText("rejected")}：${r.data.reason}` : errText(r.data.error);
+          $("#vibeErr").hidden = false;
+        }
+      };
+    }
+  }
+  // 歌曲頁的按鈕（標籤 👍👎、分享 👍👎、檢舉、刪除）
+  $("#viewSong").addEventListener("click", async (e) => {
+    const tv = e.target.closest(".tv"), vv = e.target.closest(".vv"), act = e.target.closest("[data-act]");
+    if (!tv && !vv && !act) return;
+    if (!me) { location.href = loginURL(); return; }
+    if (tv) {
+      const t = songData.tags.find((x) => x.key === tv.dataset.tag);
+      const v = t.my === +tv.dataset.v ? 0 : +tv.dataset.v;
+      const r = await api("/api/tags/vote", { method: "POST", body: { video: songId, tag: t.key, v } });
+      if (!r.ok) return toast(errText(r.data.error));
+      return loadSongVibes();
+    }
+    const id = +e.target.closest(".vibe").dataset.id;
+    if (vv) {
+      const v0 = songData.vibes.find((x) => x.id === id);
+      const v = v0.my === +vv.dataset.v ? 0 : +vv.dataset.v;
+      const r = await api(`/api/vibes/${id}/vote`, { method: "POST", body: { v } });
+      if (!r.ok) return toast(errText(r.data.error));
+      Object.assign(v0, { up: r.data.up, down: r.data.down, my: r.data.my });
+      return renderSong();
+    }
+    if (act.dataset.act === "report" && confirm(T("reportConfirm"))) {
+      await api(`/api/vibes/${id}/report`, { method: "POST" }); toast(T("reported"));
+    }
+    if (act.dataset.act === "del" && confirm(T("delConfirm"))) {
+      const r = await api(`/api/vibes/${id}`, { method: "DELETE" });
+      if (r.ok) { vibeCounts[songId] = Math.max(0, (vibeCounts[songId] || 1) - 1); loadSongVibes(); }
+    }
+  });
+
+  // ---------- 管理頁 ----------
+  let adminFilter = "reported";
+  async function renderAdmin() {
+    const el = $("#viewAdmin");
+    if (!me?.admin) { el.innerHTML = `<p class="empty">403</p>`; return; }
+    const r = await api(`/api/admin/vibes?filter=${adminFilter}`);
+    const rows = (r.data.vibes || []).map((v) => {
+      const s = songById(v.video);
+      return `<article class="vibe" data-id="${v.id}">
+        <div class="vhead"><b class="vnick">${esc(v.nick)}</b><small>${esc(v.email || "")}${v.banned ? " · BANNED" : ""}</small>
+          <span class="vmatch">${esc(v.status)} · ⚑ ${v.reports}</span></div>
+        <p class="vtext">${esc(v.text)}</p>
+        <div class="vfoot"><a class="orig" href="#/song/${esc(v.video)}">${esc(s ? s.t : v.video)}</a>
+          <span class="vbtns"><button class="btn" data-a="approve">${esc(T("approve"))}</button><button class="btn" data-a="remove">${esc(T("remove"))}</button><button class="btn" data-a="ban">${esc(T("ban"))}</button></span></div>
+      </article>`;
+    }).join("");
+    el.innerHTML = `<section class="panel2"><div class="striphead"><h3>${esc(T("adminTitle"))}</h3><div class="chips" id="adminChips"></div></div>
+      ${rows ? `<div class="vibes">${rows}</div>` : `<p class="muted">${esc(T("noItems"))}</p>`}</section>`;
+    chips($("#adminChips"), [["reported", T("adminReported")], ["all", T("adminAll")]], adminFilter, (v) => { adminFilter = v; renderAdmin(); });
+  }
+  $("#viewAdmin").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-a]"); if (!b) return;
+    if (b.dataset.a === "ban" && !confirm(T("banConfirm"))) return;
+    const id = b.closest(".vibe").dataset.id;
+    await api(`/api/admin/vibes/${id}`, { method: "POST", body: { action: b.dataset.a } });
+    renderAdmin();
+  });
+
+  // ---------- 隱私權政策 ----------
+  function renderPrivacy() {
+    const zh = S.lang === "zh-TW";
+    $("#viewPrivacy").innerHTML = `<section class="panel2 privacy">${zh ? `
+      <h3>隱私權政策</h3>
+      <p>本網站是粉絲自製的非官方網站。我們只蒐集提供功能所需的最少資料：</p>
+      <ul><li><b>Google 登入</b>：你的 Google 帳號 ID、電子郵件、名稱和大頭貼。電子郵件只用來辨識管理員，不會公開或分享給他人；網站上只會顯示你的暱稱（可自行修改）和大頭貼。</li>
+      <li><b>你分享的意境</b>：內容、評分與檢舉紀錄會儲存在資料庫中。分享內容會交給 Google Gemini AI 審核並產生標籤。</li>
+      <li><b>瀏覽器儲存</b>：語言、音量、播放模式等設定只存在你自己的瀏覽器裡。</li></ul>
+      <p>你可以隨時刪除自己的分享。若要刪除帳號資料，請聯絡網站管理員。影片透過 YouTube 嵌入播放，適用 YouTube 的隱私權政策。</p>` : `
+      <h3>Privacy policy</h3>
+      <p>This is an unofficial fan-made site. We only collect what's needed to run its features:</p>
+      <ul><li><b>Google sign-in</b>: your Google account ID, email, name and profile picture. Your email is only used to identify admins and is never shown or shared; the site displays only your nickname (editable) and picture.</li>
+      <li><b>Vibes you share</b>: the text, votes and reports are stored in our database. Shared text is sent to Google Gemini AI for moderation and tagging.</li>
+      <li><b>Browser storage</b>: settings such as language, volume and playback mode stay in your own browser.</li></ul>
+      <p>You can delete your vibes at any time. To delete your account data, contact the site admin. Videos are embedded from YouTube and subject to YouTube's privacy policy.</p>`}</section>`;
+  }
+
   // 播放設定（會記住）
   const P = {
     loop: ["off", "all", "one"].includes(store.get("loop")) ? store.get("loop") : "off",
@@ -719,7 +959,10 @@
   function route() {
     const h = location.hash.replace(/^#/, "") || "/";
     const [path, qs] = h.split("?");
-    if (path.startsWith("/artist/")) {
+    if (path.startsWith("/song/")) { view = "song"; const id = decodeURIComponent(path.slice(6)); if (id !== songId) { songId = id; songData = null; showLow = false; loadSongVibes(); } }
+    else if (path.startsWith("/admin")) view = "admin";
+    else if (path.startsWith("/privacy")) view = "privacy";
+    else if (path.startsWith("/artist/")) {
       S.artist = decodeURIComponent(path.slice(8)); S.org = "all"; S.member = ""; S.q = ""; $("#q").value = "";
       history.replaceState(null, "", location.search + "#/");
       view = "songs";
@@ -740,9 +983,12 @@
     $("#viewMembers").hidden = view !== "members";
     $("#viewMember").hidden = view !== "member";
     $("#viewAI").hidden = view !== "ai";
+    $("#viewSong").hidden = view !== "song";
+    $("#viewAdmin").hidden = view !== "admin";
+    $("#viewPrivacy").hidden = view !== "privacy";
     if (view !== "songs") setBar(false);
     document.querySelectorAll("[data-nav]").forEach((a) =>
-      a.classList.toggle("on", a.dataset.nav === (view === "member" ? "members" : view)));
+      a.classList.toggle("on", a.dataset.nav === (view === "member" ? "members" : view === "song" ? "songs" : view)));
     render();
     window.scrollTo(0, 0);
   }
@@ -751,11 +997,14 @@
     if (view === "songs") updateSongs(false);
     else if (view === "members") renderMembers();
     else if (view === "ai") { renderAIForm(); renderAIResult(); }
+    else if (view === "song") renderSong();
+    else if (view === "admin") renderAdmin();
+    else if (view === "privacy") renderPrivacy();
     else renderMember();
   }
 
   // ---------- 事件 ----------
-  $("#lang").onchange = (e) => { S.lang = e.target.value; store.set("lang", S.lang); applyText(); renderPlayerCtrl(); syncURL(); render(); };
+  $("#lang").onchange = (e) => { S.lang = e.target.value; store.set("lang", S.lang); applyText(); renderPlayerCtrl(); renderAuth(); syncURL(); render(); };
   let qTimer, mqTimer;
   $("#q").oninput = (e) => { clearTimeout(qTimer); qTimer = setTimeout(() => { S.q = e.target.value; updateSongs(); }, 200); };
   $("#mq").oninput = (e) => { clearTimeout(mqTimer); mqTimer = setTimeout(() => { M.q = e.target.value; renderMembers(); }, 200); };
@@ -783,6 +1032,7 @@
     const n = nextIndex(-1); if (n >= 0) playAt(n);
   };
   $("#pPlay").onclick = togglePlay;
+  $("#pTitle").onclick = () => { if (queue[qi]) location.hash = "#/song/" + queue[qi].id; };
   // ---------- 手機版：往下滑後出現的精簡搜尋列 ----------
   const mqMobile = window.matchMedia("(max-width: 1100px), (max-height: 500px), (hover: none) and (pointer: coarse) and (max-width: 1400px)");
   function setPanel(open) {
@@ -888,5 +1138,7 @@
     applyText();
     renderPlayerCtrl();
     route();
+    loadMe().then(() => { if (view === "song" || view === "admin") render(); });
+    loadCounts();
   });
 })();

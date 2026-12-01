@@ -346,3 +346,80 @@ footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px
   .mcard .cnt { font-size: 11px; padding: 1px 8px; }
   .mcard .last { display: none; }
 }
+
+/* ===================== 登入 ===================== */
+.authbox { position: relative; }
+.avbtn { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--accent); background: var(--panel2); color: var(--text); overflow: hidden; cursor: pointer; padding: 0; font-weight: 700; }
+.avbtn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: 240px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 16px 40px #000a; padding: 12px; display: grid; gap: 8px; }
+.menu .btn { text-align: center; }
+.nickrow { gap: 6px; flex-wrap: nowrap; }
+.nickrow input { flex: 1; min-width: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; color: var(--text); outline: none; }
+.toast { position: fixed; left: 50%; top: 18px; transform: translate(-50%, -10px); z-index: 60; background: var(--text); color: #14152a; padding: 10px 18px; border-radius: 999px; font-weight: 600; opacity: 0; transition: .25s; box-shadow: 0 8px 24px #0008; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.muted { color: var(--muted); font-size: 13px; }
+.lnk { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 12.5px; padding: 4px 6px; }
+.lnk:hover { color: var(--text); text-decoration: underline; }
+.vibelink { font-size: 12px; color: var(--muted); text-decoration: none; justify-self: start; padding: 3px 8px; border-radius: 7px; background: var(--panel2); }
+.vibelink:hover { color: var(--text); background: color-mix(in srgb, var(--accent) 25%, var(--panel2)); }
+#pTitle { cursor: pointer; }
+#pTitle:hover { text-decoration: underline; }
+
+/* ===================== 歌曲頁 ===================== */
+.songhero { margin: 12px clamp(16px, 4vw, 48px) 0; display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 22px; align-items: start;
+  background: radial-gradient(600px 200px at 0% 0%, color-mix(in srgb, var(--c) 30%, transparent), transparent 70%), var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+.shthumb { position: relative; padding: 0; border: none; border-radius: 12px; overflow: hidden; cursor: pointer; aspect-ratio: 16/9; background: var(--panel2); }
+.shthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shthumb span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 46px; color: #fff; background: #0005; opacity: 0; transition: .2s; }
+.shthumb:hover span { opacity: 1; }
+.shinfo { display: grid; gap: 8px; justify-items: start; }
+.shinfo .badge { position: static; }
+.shinfo h2 { margin: 0; font-size: clamp(18px, 2.4vw, 24px); line-height: 1.35; }
+.meta2 { margin: 0; color: var(--muted); font-size: 13.5px; }
+.vtags { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.vtag { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; }
+.vtag.low { opacity: .55; }
+.vtop { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.vtop .pct { font-weight: 800; color: var(--accent); }
+.vbar { height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
+.vbar i { display: block; height: 100%; width: var(--p); background: linear-gradient(90deg, var(--accent), #ff6fae); border-radius: 3px; }
+.vbot { display: flex; justify-content: space-between; align-items: center; color: var(--muted); }
+.vbtns { display: inline-flex; gap: 4px; align-items: center; }
+.tv, .vv { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; cursor: pointer; font-size: 12.5px; color: var(--text); }
+.tv.on, .vv.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 30%, var(--panel2)); }
+.vibeform { display: grid; gap: 8px; }
+#vibeText { width: 100%; resize: vertical; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font: inherit; color: var(--text); outline: none; min-height: 64px; }
+#vibeText:focus { border-color: var(--accent); }
+.vfrow { justify-content: space-between; color: var(--muted); gap: 10px; }
+.vfrow .btn { margin-left: auto; }
+.vfrow .btn[disabled] { opacity: .5; cursor: default; }
+.verr { color: #ff8a8a; margin: 0; font-size: 13.5px; }
+.loginbox { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--panel); border: 1px dashed var(--line); border-radius: 12px; padding: 14px 16px; }
+.loginbox p { margin: 0; color: var(--muted); }
+.vibes { display: grid; gap: 10px; }
+.vibe { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; }
+.vibe.hid { border-style: dashed; opacity: .75; }
+.vhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vhead small { color: var(--muted); }
+.vav { position: relative; width: 26px; height: 26px; border-radius: 50%; background: var(--panel2); overflow: hidden; display: grid; place-items: center; font-size: 12px; }
+.vav img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.vnick { font-size: 14px; }
+.vmatch { margin-left: auto; font-size: 12px; color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); padding: 2px 8px; border-radius: 999px; }
+.vtext { margin: 0; line-height: 1.6; font-size: 15px; white-space: pre-wrap; word-break: break-word; }
+.vfoot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vsum { color: var(--muted); font-size: 12.5px; }
+.privacy { max-width: 760px; line-height: 1.7; }
+.privacy li { margin-bottom: 6px; }
+@media (max-width: 700px) {
+  .songhero { grid-template-columns: 1fr; padding: 12px; }
+  .vtags { grid-template-columns: 1fr; }
+  .menu { right: -60px; }
+}
+
+footer a { color: var(--muted); }
+footer a:hover { color: var(--text); }
+@media (max-width: 600px) {
+  .topright { width: 100%; flex-wrap: wrap; gap: 8px; }
+  .topright .nav { flex: 1 1 auto; }
+  .topright #lang { max-width: 120px; }
+}
