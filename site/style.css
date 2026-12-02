@@ -420,7 +420,9 @@ footer a { color: var(--muted); }
 footer a:hover { color: var(--text); }
 @media (max-width: 600px) {
   .topright { width: 100%; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-  .topright .nav { flex: 1 1 100%; }
+  .topright .nav { flex: 1 1 100%; order: 3; }
+  .topright .authbox { order: 1; }
+  .topright #lang { order: 2; }
   .topright .nav a { flex: 1 1 0; text-align: center; }
   .topright #lang { max-width: 120px; }
 }
