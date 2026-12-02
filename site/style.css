@@ -419,7 +419,9 @@ footer { text-align: center; color: var(--muted); font-size: 13px; padding: 24px
 footer a { color: var(--muted); }
 footer a:hover { color: var(--text); }
 @media (max-width: 600px) {
-  .topright { width: 100%; flex-wrap: wrap; gap: 8px; }
-  .topright .nav { flex: 1 1 auto; }
+  .topright { width: 100%; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+  .topright .nav { flex: 1 1 100%; }
+  .topright .nav a { flex: 1 1 0; text-align: center; }
   .topright #lang { max-width: 120px; }
 }
+.authbox:empty { display: none; }
